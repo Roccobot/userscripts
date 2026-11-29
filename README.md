@@ -16,7 +16,7 @@ ospitati su GitHub Pages, si installano (e si aggiornano) direttamente dal loro 
 > **Sul telefono.** Gli script funzionano anche su Android, con
 > [Violentmonkey](https://violentmonkey.github.io/) nei browser basati su Chromium che
 > installano le estensioni di Chrome. Quando il puntatore principale è un dito
-> (`pointer: coarse`), le pillole di scaricamento (PH, ENF, Fapopedia, NSFWA) passano
+> (`pointer: coarse`), le pillole di scaricamento (PH, ENF, Fapopedia, NSFWA, Reddit) passano
 > **in basso a sinistra** e ogni comando è alto almeno 44 px; in DIV il menu
 > dell'immagine si apre con la pressione lunga, e il pannello delle opzioni mette i campi
 > sotto il testo.
@@ -285,6 +285,50 @@ const TIMEOUT_MS = 60000;  // timeout per singola immagine
 > (`FapopediaPlus.user.js`). Dato che nome file e URL sono cambiati, la vecchia
 > versione **non** si aggiorna da sola: installa `FapopediaRoccobot.user.js` dal
 > nuovo indirizzo e disinstalla la vecchia dal pannello di controllo di Violentmonkey.
+
+## Reddit Roccobot
+
+**File:** `RedditRoccobot.user.js` · **Titolo (`@name`):** `Reddit Roccobot`
+
+Reddit dal browser del telefono, senza l'app. Fa due cose.
+
+**Il pannello dell'app sui post 18+.** Sulla pagina di un post per adulti Reddit mette sopra il
+suo velo un pannello **'Contenuto per adulti'**, col tasto **'VISUALIZZA NELL'APP'**. Lo script
+toglie quel pannello (l'elemento `xpromo-nsfw-blocking-container`, che Reddit usa per le sue
+promozioni dell'app) e il suo tasto, e lascia il velo di Reddit col suo tasto web
+**'Visualizza contenuti 18+'**, che si preme da sé.
+
+> ⚠️ **Che cosa non fa.** Non aggira la verifica dell'età e non va a prendere contenuti che Reddit
+> non manda alla pagina: se sotto il pannello non c'è niente, lo script non cambia niente.
+
+**Il salvataggio.** Sulla pagina di un post con una GIF o un video compare in basso il pulsante
+**'⬇️ Download ...'**, che salva il file nel suo formato vero:
+
+| post | etichetta | file salvato |
+|---|---|---|
+| GIF di Reddit (`i.redd.it/....gif`) | `GIF` | la GIF originale; la pagina ne mostra una copia in MP4 |
+| RedGIFs | `GIF (MP4)` | l'MP4 in alta definizione, che è il vero formato della 'GIF' |
+| Imgur `.gifv` | `GIF (MP4)` | l'MP4 con lo stesso nome |
+| video di Reddit (`v.redd.it`) | `video` | il file MP4 pronto di Reddit alla risoluzione più alta, **con l'audio** |
+| video di Reddit senza file pronto | `video (no sound)` | la traccia video più alta, senza audio |
+
+Il nome del file è il titolo del post. A file scaricato il pulsante diventa **'💾 Save'**: un
+secondo tocco lo salva, perché il telefono accetta il salvataggio solo dentro un tocco. Foto e
+gallerie non hanno il pulsante, e nemmeno il feed: si apre il post.
+
+> **Nota tecnica.** I video di Reddit tengono l'audio in una traccia a parte, ma il lettore della
+> pagina elenca anche dei file MP4 già pronti (`packaged-media-json`), uno per risoluzione, che
+> contengono video e audio insieme: lo script prende il più alto. Per RedGIFs chiede un permesso
+> temporaneo alla sua API pubblica (`api.redgifs.com`), legato al telefono che lo chiede, e poi il
+> file.
+
+### Installazione
+
+1. Installare Violentmonkey nel browser, sul computer o sul telefono (se non c'è già).
+2. Aprire: <https://roccobot.github.io/userscripts/RedditRoccobot.user.js>
+3. Premere **Installa**. Lo script scarica i file con `GM_xmlhttpRequest` da `i.redd.it`,
+   `v.redd.it`, `packaged-media.redd.it`, `api.redgifs.com`, `media.redgifs.com` e
+   `i.imgur.com`.
 
 ## LotRWiki Roccobot
 

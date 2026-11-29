@@ -1,4 +1,4 @@
-// The five scripts that run at document-start must stand the absence of <html>.
+// The six scripts that run at document-start must stand the absence of <html>.
 // Run from the repo root: node tests/document-start.cjs [folder holding copies of the scripts]
 // Author: Rocco Casadei, a.k.a. Roccobot
 // At document-start the manager may run a script before <html> exists, so
@@ -78,6 +78,20 @@ const CASI = [
       return { tasto: !!b && getComputedStyle(b).display !== 'none' };
     },
     buono: (r) => r.tasto
+  },
+  {
+    // The app panel over an 18+ post goes away; Reddit's own veil and its content stay.
+    nome: 'Reddit', file: 'RedditRoccobot.user.js', url: 'https://www.reddit.com/r/prova/comments/abc/prova/',
+    pagina: '<!doctype html><html><head><title>Prova</title></head><body><main>' +
+      '<xpromo-nsfw-blocking-container><shreddit-blurred-container blurred reason="nsfw"><div slot="revealed">post</div>' +
+      '</shreddit-blurred-container><a slot="view-in-app-button" href="https://reddit.app.link/">View in app</a>' +
+      '</xpromo-nsfw-blocking-container></main></body></html>',
+    controlla: () => ({
+      pannello: document.querySelectorAll('xpromo-nsfw-blocking-container').length,
+      velo: document.querySelectorAll('main > shreddit-blurred-container[blurred]').length,
+      app: document.querySelectorAll('[slot="view-in-app-button"]').length
+    }),
+    buono: (r) => r.pannello === 0 && r.velo === 1 && r.app === 0
   }
 ];
 
