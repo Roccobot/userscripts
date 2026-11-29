@@ -185,7 +185,7 @@ di DIV).
 `tests/enf-save.cjs` e `tests/nsfwa-save.cjs`: il clic vale solo con `window.event.isTrusted`,
 perché Chromium senza finestra scarica comunque.
 - **Dove vale oggi**: ENF dalla 1.6.6, NSFWA dalla 1.2.4, Fapopedia dalla 1.3.3 (sua scelta
-  `Tocco-01`, prova `tests/fapopedia-save.cjs`). PH salva con `GM_download`, che passa dal gestore
+  `Tocco-01`, prova `tests/fapopedia-save.cjs`), Reddit dalla 1.0.0 (prova `tests/reddit.cjs`). PH salva con `GM_download`, che passa dal gestore
   degli script e non dal clic della pagina: non è misurato sul telefono.
 - ⚠️ **Un salvataggio in attesa non si cancella da solo**: Fapopedia riscrive il testo del tasto a
   ogni cambio della pagina (`tick`), e senza la guardia su `salvaInAttesa` il tasto tornava al
@@ -513,7 +513,7 @@ tutto il resto che la pulizia toglie.
   partono di lì. ⚠️ **Non si mette un try/catch al suo posto**: quello nasconderebbe
   l'errore lasciando il modulo a metà, mentre qui il lavoro va fatto, solo più tardi di un
   fotogramma.
-- **La prova è `tests/document-start.cjs`**: fa partire i cinque script che girano a
+- **La prova è `tests/document-start.cjs`**: fa partire i sei script che girano a
   `document-start` con `document.documentElement` nullo (lo controlla, o la prova non
   misurerebbe niente) e legge il lavoro di ciascuno a pagina caricata. Dal 2026-11-13 partono
   dalla guardia anche LotRWiki (1.0.5), il modulo foto di NSFWA (1.2.5) e la pulizia di PH
@@ -849,6 +849,43 @@ compare e la pagina non offre niente: si salvava a mano, una per una.
   ellissi): il titolo dei post ne è pieno, e da lì finivano nel nome di **ogni** file salvato,
   video compresi. È l'applicazione della regola universale 'un carattere vietato ricevuto in
   input si normalizza', che qui aveva una falla in silenzio.
+
+## 🧡 Reddit Roccobot: il pannello dell'app sì, la verifica dell'età no
+
+Nato il 2026-11-29 (voce `Cortina`, richiesta dell'utente: *non deve bypassare il controllo
+dell'età: deve semplicemente lasciarmi la libertà di non usare l'app*), per il web mobile di Reddit.
+
+- ⚠️⚠️ **Il confine, sua scelta**: lo script toglie il **solo** pannello che rimanda all'app e non
+  aggira la verifica dell'età, né va a prendere contenuti che Reddit non manda alla pagina. Misurato
+  il 2026-11-29 su un post per adulti, da anonimo: `<xpromo-nsfw-blocking-container>` avvolge il
+  `<shreddit-blurred-container>` di Reddit e, dalla sua ombra, gli mette sopra 'Contenuto per adulti
+  ... usa l'app' con un link `slot="view-in-app-button"`; `xpromo` è il nome che Reddit dà alle sue
+  promozioni dell'app. Sotto resta il velo web di Reddit col suo tasto 'Visualizza contenuti 18+',
+  che nel container rivela il post senza altro. Lo script rimette i figli del pannello al suo posto,
+  tranne quel link, e il tocco sul tasto di Reddit resta all'utente.
+  - **Che cosa farebbe cambiare il lavoro**: se Reddit legasse il contenuto a una verifica vera
+    (documento, selfie, account verificato) e non lo mandasse più alla pagina, lo script non ha
+    niente da togliere e non si cerca un'altra strada.
+- **Il formato vero di ogni file** (scelta dell'utente), misurato lo stesso giorno: un post `gif` di
+  `i.redd.it` è una GIF vera (l'indirizzo risponde `image/gif`), e la pagina ne mostra una copia in
+  MP4 (`preview.redd.it/...?format=mp4`), che non si salva; RedGIFs e Imgur `.gifv` sono MP4.
+- **I video di Reddit si salvano col file pronto più alto di `packaged-media-json`** del lettore
+  (`packaged-media.redd.it/.../m2-res_<altezza>p.mp4`), che contiene già l'audio (misurato con
+  `ffprobe` sul 1280p: H.264 più AAC). Senza quel file, la traccia video più alta della
+  `DASHPlaylist.mpd`, **senza audio** e con l'etichetta `video (no sound)`: unire le due tracce è
+  escluso per scelta dell'utente (*togli la parte più onerosa*).
+- **RedGIFs**: l'API pubblica dà un permesso temporaneo (`/v2/auth/temporary`) legato all'indirizzo
+  e al browser che lo chiedono, poi `/v2/gifs/<id>` dà l'MP4. Il nome del file su
+  `media.redgifs.com` ha le maiuscole (`NuttyDapperWoodstorks.mp4`, in minuscolo risponde 403), e
+  Reddit lo dà solo in minuscolo, quindi serve l'API. ⚠️ **Dal container la via non si prova**: il
+  proxy cambia indirizzo fra le due chiamate e la seconda risponde 401; la conferma è del telefono.
+- **Il pulsante** vive solo sulla pagina di un post con una GIF o un video, segue la navigazione di
+  Reddit senza ricaricamento e salva al secondo tocco (§ '📱 Sul telefono').
+- ⚠️ **Trappole del banco**: dal container il client HTTP di Playwright (`ctx.request`) non passa
+  dal proxy e riceve `403 Blocked by egress policy` da `i.redd.it`, mentre `curl` passa; le pagine
+  di Reddit, aperte nel browser automatico, superano la verifica anti-bot, che a `curl` risponde
+  con una pagina di attesa. `tests/reddit.cjs` serve pagine fatte come quelle vere, con
+  `charset=utf-8`: senza, il trattino del titolo arriva storpiato e la prova del nome fallisce.
 
 ## 🔬 La sonda dello scorrimento (`ScrollProbe.html`)
 

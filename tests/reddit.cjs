@@ -1,0 +1,121 @@
+// Reddit Roccobot: the app panel goes, and each kind of post saves its real file, inside a tap.
+// Run from the repo root: node tests/reddit.cjs [path to a copy of the script]
+// Author: Rocco Casadei, a.k.a. Roccobot
+// Each case is a page built like the real ones (measured on 2026-11-29), served at Reddit's real
+// address, with the real userscript injected at document-start. GM_xmlhttpRequest is stubbed: it
+// records every address asked for and answers from a table, so no network is needed. As in
+// tests/nsfwa-save.cjs, a click on <a download> counts only while a trusted event is being
+// dispatched, because mobile browsers drop a download started without a user gesture.
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const script = fs.readFileSync(process.argv[2] || path.join(__dirname, '..', 'RedditRoccobot.user.js'), 'utf8');
+
+const SHIM = (risposte) => `
+window.GM_registerMenuCommand = function () {};
+window.__chiesti = [];
+var RISPOSTE = ${JSON.stringify(risposte)};
+window.GM_xmlhttpRequest = function (o) {
+  window.__chiesti.push({ url: o.url, auth: (o.headers && o.headers.Authorization) || '' });
+  var r = RISPOSTE[o.url];
+  setTimeout(function () {
+    if (!r) { o.onload({ status: 404, responseText: '', response: null }); return; }
+    o.onload({ status: 200, responseText: r.testo || '', response: new Blob([r.testo || 'dati'], { type: r.tipo || 'application/octet-stream' }) });
+  }, 200);
+};
+window.__salvati = [];
+window.__ignorati = [];
+HTMLAnchorElement.prototype.click = function () {
+  if (!this.download) return;
+  (window.event && window.event.isTrusted ? window.__salvati : window.__ignorati).push(this.download);
+};`;
+
+const post = (attr, dentro) => '<!doctype html><html><head><title>Reddit</title></head><body><main>' +
+  '<shreddit-post id="t3_abc" permalink="/r/prova/comments/abc/titolo_prova/" post-title="Titolo \u2013 prova" ' + attr + '>' +
+  (dentro || '') + '</shreddit-post></main></body></html>';
+
+const MPD = '<?xml version="1.0"?><MPD><Period>' +
+  '<AdaptationSet contentType="video" mimeType="video/mp4">' +
+  '<Representation height="480"><BaseURL>CMAF_480.mp4</BaseURL></Representation>' +
+  '<Representation height="1080"><BaseURL>CMAF_1080.mp4</BaseURL></Representation>' +
+  '<Representation height="720"><BaseURL>CMAF_720.mp4</BaseURL></Representation></AdaptationSet>' +
+  '<AdaptationSet contentType="audio" mimeType="audio/mp4"><Representation><BaseURL>CMAF_AUDIO_128.mp4</BaseURL></Representation></AdaptationSet>' +
+  '</Period></MPD>';
+
+const PACCHETTO = JSON.stringify({ playbackMp4s: { duration: 10, permutations: [
+  { source: { dimensions: { height: 480, width: 270 }, url: 'https://packaged-media.redd.it/vid/pb/m2-res_480p.mp4?s=1' } },
+  { source: { dimensions: { height: 1280, width: 720 }, url: 'https://packaged-media.redd.it/vid/pb/m2-res_1280p.mp4?s=3' } },
+  { source: { dimensions: { height: 854, width: 480 }, url: 'https://packaged-media.redd.it/vid/pb/m2-res_854p.mp4?s=2' } }
+] } }).replace(/"/g, '&quot;');
+
+const URL_POST = 'https://www.reddit.com/r/prova/comments/abc/titolo_prova/';
+const CASI = [
+  { nome: 'GIF vera di i.redd.it', url: URL_POST,
+    pagina: post('post-type="gif" domain="i.redd.it" content-href="https://i.redd.it/abc.gif"',
+      '<shreddit-player src="https://preview.redd.it/abc.gif?format=mp4"></shreddit-player>'),
+    risposte: { 'https://i.redd.it/abc.gif': { tipo: 'image/gif' } },
+    tasto: '⬇️ Download GIF', file: 'https://i.redd.it/abc.gif', nomeFile: 'Titolo - prova.gif' },
+  { nome: 'video di Reddit, il file pronto più alto (con l\'audio)', url: URL_POST,
+    pagina: post('post-type="video" domain="v.redd.it" content-href="https://v.redd.it/vid"',
+      '<shreddit-player packaged-media-json="' + PACCHETTO + '"></shreddit-player>'),
+    risposte: { 'https://packaged-media.redd.it/vid/pb/m2-res_1280p.mp4?s=3': { tipo: 'video/mp4' } },
+    tasto: '⬇️ Download video', file: 'https://packaged-media.redd.it/vid/pb/m2-res_1280p.mp4?s=3', nomeFile: 'Titolo - prova.mp4' },
+  { nome: 'video di Reddit senza file pronto: la traccia video più alta, senza audio', url: URL_POST,
+    pagina: post('post-type="video" domain="v.redd.it" content-href="https://v.redd.it/vid"'),
+    risposte: { 'https://v.redd.it/vid/DASHPlaylist.mpd': { testo: MPD }, 'https://v.redd.it/vid/CMAF_1080.mp4': { tipo: 'video/mp4' } },
+    tasto: '⬇️ Download video (no sound)', file: 'https://v.redd.it/vid/CMAF_1080.mp4', nomeFile: 'Titolo - prova.mp4' },
+  { nome: 'RedGIFs: il token, poi il file HD come MP4', url: URL_POST,
+    pagina: post('post-type="link" domain="redgifs.com" content-href="https://www.redgifs.com/watch/nuttydapperwoodstorks"'),
+    risposte: {
+      'https://api.redgifs.com/v2/auth/temporary': { testo: JSON.stringify({ token: 'T0K' }) },
+      'https://api.redgifs.com/v2/gifs/nuttydapperwoodstorks': { testo: JSON.stringify({ gif: { urls: { hd: 'https://media.redgifs.com/NuttyDapperWoodstorks.mp4', sd: 'https://media.redgifs.com/NuttyDapperWoodstorks-mobile.mp4' } } }) },
+      'https://media.redgifs.com/NuttyDapperWoodstorks.mp4': { tipo: 'video/mp4' }
+    },
+    tasto: '⬇️ Download GIF (MP4)', file: 'https://media.redgifs.com/NuttyDapperWoodstorks.mp4', nomeFile: 'Titolo - prova.mp4',
+    extra: (chiesti) => chiesti.some((c) => /\/v2\/gifs\//.test(c.url) && c.auth === 'Bearer T0K') },
+  { nome: 'Imgur .gifv: il suo MP4', url: URL_POST,
+    pagina: post('post-type="link" domain="i.imgur.com" content-href="https://i.imgur.com/AbC123.gifv"'),
+    risposte: { 'https://i.imgur.com/AbC123.mp4': { tipo: 'video/mp4' } },
+    tasto: '⬇️ Download GIF (MP4)', file: 'https://i.imgur.com/AbC123.mp4', nomeFile: 'Titolo - prova.mp4' },
+  { nome: 'foto: nessun tasto', url: URL_POST,
+    pagina: post('post-type="image" domain="i.redd.it" content-href="https://i.redd.it/abc.jpeg"'),
+    risposte: {}, tasto: null },
+  { nome: 'feed: nessun tasto', url: 'https://www.reddit.com/r/prova/',
+    pagina: post('post-type="gif" domain="i.redd.it" content-href="https://i.redd.it/abc.gif"'),
+    risposte: {}, tasto: null }
+];
+
+(async () => {
+  const b = await chromium.launch();
+  let tutto = true;
+  for (const c of CASI) {
+    const ctx = await b.newContext({ ...devices['Pixel 7'] });
+    await ctx.route(/^https?:\/\//, (r) => r.request().resourceType() === 'document'
+      ? r.fulfill({ contentType: 'text/html; charset=utf-8', body: c.pagina }) : r.abort());
+    await ctx.addInitScript(SHIM(c.risposte));
+    await ctx.addInitScript(script);
+    const p = await ctx.newPage();
+    await p.goto(c.url, { waitUntil: 'load' });
+    await p.waitForTimeout(600);
+    const tasto = await p.evaluate(() => { const t = document.getElementById('rb-reddit-dl'); return t ? t.textContent : null; });
+    let ok = tasto === c.tasto, dettaglio = { tasto };
+    if (ok && c.tasto) {
+      await p.tap('#rb-reddit-dl');
+      let pronto = true;
+      try { await p.waitForFunction(() => document.getElementById('rb-reddit-dl').textContent === '💾 Save', null, { timeout: 5000 }); }
+      catch (e) { pronto = false; }
+      if (pronto) await p.tap('#rb-reddit-dl');
+      await p.waitForTimeout(300);
+      const esito = await p.evaluate(() => ({ chiesti: window.__chiesti, salvati: window.__salvati, ignorati: window.__ignorati }));
+      const preso = esito.chiesti.some((x) => x.url === c.file);
+      ok = pronto && preso && esito.salvati.length === 1 && esito.salvati[0] === c.nomeFile && !esito.ignorati.length &&
+        (!c.extra || c.extra(esito.chiesti));
+      dettaglio = { tasto, pronto, chiesti: esito.chiesti.map((x) => x.url), salvati: esito.salvati, ignorati: esito.ignorati };
+    }
+    console.log((ok ? 'OK  ' : 'FALLITA ') + c.nome + ': ' + JSON.stringify(dettaglio));
+    tutto = tutto && ok;
+    await ctx.close();
+  }
+  await b.close();
+  process.exit(tutto ? 0 : 1);
+})();
