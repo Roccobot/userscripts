@@ -316,9 +316,10 @@ Un file più specifico vince **dove parla**, e il suo silenzio non è una deroga
   **un solo tentativo** con la guardia in `sessionStorage` (la 1.4.0 finiva in un ciclo
   infinito); la coda scarica un video alla volta (`Rules.md` § '📥 ENF Roccobot: il picker, e
   il sito che è stato tolto').
-- **Reddit Roccobot toglie solo il pannello che rimanda all'app**, mai la verifica dell'età, e non
-  prende contenuti che Reddit non manda alla pagina; i video si salvano dal file pronto con l'audio,
-  o senza audio, mai unendo le tracce (`Rules.md` § '🧡 Reddit Roccobot').
+- **Reddit Roccobot toglie i pannelli che rimandano all'app e apre il velo 18+ col tasto web di
+  Reddit**, mai prendendo contenuti che Reddit non manda alla pagina né fingendo una verifica con
+  documento; i video si salvano dal file pronto con l'audio, o senza audio, mai unendo le tracce
+  (`Rules.md` § '🧡 Reddit Roccobot').
 - **`ScrollProbe.html` ripete la logica della rotella di DIV**: chi tocca il blocco 'ROTELLA
   NUDA' di `DIVRoccobot.user.js` aggiorna anche la sonda e la `@version` che dichiara in testa
   (`Rules.md` § '🔬 La sonda dello scorrimento (`ScrollProbe.html`)').

@@ -292,14 +292,16 @@ const TIMEOUT_MS = 60000;  // timeout per singola immagine
 
 Reddit dal browser del telefono, senza l'app. Fa due cose.
 
-**Il pannello dell'app sui post 18+.** Sulla pagina di un post per adulti Reddit mette sopra il
-suo velo un pannello **'Contenuto per adulti'**, col tasto **'VISUALIZZA NELL'APP'**. Lo script
-toglie quel pannello (l'elemento `xpromo-nsfw-blocking-container`, che Reddit usa per le sue
-promozioni dell'app) e il suo tasto, e lascia il velo di Reddit col suo tasto web
-**'Visualizza contenuti 18+'**, che si preme da sé.
+**I pannelli dell'app e il velo 18+.** Sui post per adulti Reddit mette due pannelli che
+rimandano all'app: **'Contenuto per adulti'** col tasto **'VISUALIZZA NELL'APP'** sopra il post, e,
+scorrendo, **'Contenuti per adulti ... Scarica l'app Reddit per continuare'**, che sfoca tutta la
+pagina e la blocca. Lo script li toglie tutti e due e apre il velo del post col tasto web di Reddit,
+**'Visualizza contenuti 18+'**, come se lo premessi tu: serve un account con i contenuti per adulti
+attivi nelle impostazioni. I veli degli spoiler restano.
 
-> ⚠️ **Che cosa non fa.** Non aggira la verifica dell'età e non va a prendere contenuti che Reddit
-> non manda alla pagina: se sotto il pannello non c'è niente, lo script non cambia niente.
+> ⚠️ **Che cosa non fa.** Non va a prendere contenuti che Reddit non manda alla pagina, e non finge
+> una verifica con documento o selfie: se un giorno Reddit la chiedesse, lo script non avrebbe
+> niente da aprire.
 
 **Il salvataggio.** Sulla pagina di un post con una GIF o un video compare in basso il pulsante
 **'⬇️ Download ...'**, che salva il file nel suo formato vero:
@@ -313,7 +315,8 @@ promozioni dell'app) e il suo tasto, e lascia il velo di Reddit col suo tasto we
 | video di Reddit senza file pronto | `video (no sound)` | la traccia video più alta, senza audio |
 
 Il nome del file è il titolo del post. A file scaricato il pulsante diventa **'💾 Save'**: un
-secondo tocco lo salva, perché il telefono accetta il salvataggio solo dentro un tocco. Foto e
+secondo tocco lo salva, perché il telefono accetta il salvataggio solo dentro un tocco. Se il sito
+fissa una barra o un pannello in fondo allo schermo, il pulsante si sposta appena sopra. Foto e
 gallerie non hanno il pulsante, e nemmeno il feed: si apre il post.
 
 > **Nota tecnica.** I video di Reddit tengono l'audio in una traccia a parte, ma il lettore della
