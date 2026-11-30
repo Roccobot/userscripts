@@ -304,11 +304,11 @@ attivi nelle impostazioni. I veli degli spoiler restano.
 > niente da aprire.
 
 **Il salvataggio.** Sulla pagina di un post con una GIF o un video compare in basso il pulsante
-**'⬇️ Download ...'**, che salva il file nel suo formato vero:
+**'⬇️ Download ...'**, che salva il file nel formato che la pagina riproduce davvero:
 
 | post | etichetta | file salvato |
 |---|---|---|
-| GIF di Reddit (`i.redd.it/....gif`) | `GIF` | la GIF originale; la pagina ne mostra una copia in MP4 |
+| GIF di Reddit (`i.redd.it/....gif`) | `GIF (MP4)` | l'MP4 che la pagina del post riproduce, molte volte più leggero della GIF caricata e della stessa risoluzione; la GIF solo se la pagina non ha l'MP4 (etichetta `GIF`) |
 | RedGIFs | `GIF (MP4)` | l'MP4 in alta definizione, che è il vero formato della 'GIF' |
 | Imgur `.gifv` | `GIF (MP4)` | l'MP4 con lo stesso nome |
 | video di Reddit (`v.redd.it`) | `video` | il file MP4 pronto di Reddit alla risoluzione più alta, **con l'audio** |

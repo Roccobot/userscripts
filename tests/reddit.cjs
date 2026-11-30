@@ -51,9 +51,16 @@ const PACCHETTO = JSON.stringify({ playbackMp4s: { duration: 10, permutations: [
 
 const URL_POST = 'https://www.reddit.com/r/prova/comments/abc/titolo_prova/';
 const CASI = [
-  { nome: 'GIF vera di i.redd.it', url: URL_POST,
+  // A Reddit GIF is saved as the MP4 the post page plays, the widest of the player's copies
+  // (owner's correction of 2026-11-30: 1.2 MB of H.264 against 37 MB of GIF on his example).
+  { nome: 'GIF di Reddit: l\'MP4 più largo che la pagina riproduce', url: URL_POST,
     pagina: post('post-type="gif" domain="i.redd.it" content-href="https://i.redd.it/abc.gif"',
-      '<shreddit-player src="https://preview.redd.it/abc.gif?format=mp4"></shreddit-player>'),
+      '<shreddit-player src="https://cf.preview.redd.it/abc.gif?width=640&format=mp4&s=1">' +
+      '<source src="https://cf.preview.redd.it/abc.gif?width=1000&format=mp4&s=2" type="video/mp4"></shreddit-player>'),
+    risposte: { 'https://cf.preview.redd.it/abc.gif?width=1000&format=mp4&s=2': { tipo: 'video/mp4' } },
+    tasto: '⬇️ Download GIF (MP4)', file: 'https://cf.preview.redd.it/abc.gif?width=1000&format=mp4&s=2', nomeFile: 'Titolo - prova.mp4' },
+  { nome: 'GIF di Reddit senza MP4 nella pagina: la GIF', url: URL_POST,
+    pagina: post('post-type="gif" domain="i.redd.it" content-href="https://i.redd.it/abc.gif"'),
     risposte: { 'https://i.redd.it/abc.gif': { tipo: 'image/gif' } },
     tasto: '⬇️ Download GIF', file: 'https://i.redd.it/abc.gif', nomeFile: 'Titolo - prova.gif' },
   { nome: 'video di Reddit, il file pronto più alto (con l\'audio)', url: URL_POST,
