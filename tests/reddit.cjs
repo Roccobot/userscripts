@@ -1,4 +1,5 @@
-// Reddit Roccobot: the app panel goes, and each kind of post saves its real file, inside a tap.
+// Reddit Roccobot: the app panels go, the 18+ veil opens, and each kind of post saves its real
+// file, inside a tap, with the button clear of what the site pins to the bottom.
 // Run from the repo root: node tests/reddit.cjs [path to a copy of the script]
 // Author: Rocco Casadei, a.k.a. Roccobot
 // Each case is a page built like the real ones (measured on 2026-11-29), served at Reddit's real
@@ -82,7 +83,50 @@ const CASI = [
     risposte: {}, tasto: null },
   { nome: 'feed: nessun tasto', url: 'https://www.reddit.com/r/prova/',
     pagina: post('post-type="gif" domain="i.redd.it" content-href="https://i.redd.it/abc.gif"'),
-    risposte: {}, tasto: null }
+    risposte: {}, tasto: null },
+  // The two app panels go (the bottom sheet also when it comes later), each 18+ veil is opened
+  // with its own button, and a spoiler veil stays. The veil is a stand-in of Reddit's element:
+  // a shadow root with one button that clears the 'blurred' attribute, as measured on 2026-11-29.
+  { nome: 'pannelli dell\'app tolti, velo 18+ aperto, velo spoiler lasciato', url: URL_POST,
+    pagina: '<!doctype html><html><head><title>Reddit</title><script>' +
+      'customElements.define("shreddit-blurred-container", class extends HTMLElement { connectedCallback() {' +
+      ' if (this.shadowRoot) return; const r = this.attachShadow({ mode: "open" }); const b = document.createElement("button");' +
+      ' b.textContent = "View NSFW content"; b.onclick = () => this.removeAttribute("blurred"); r.append(b, document.createElement("slot")); } });' +
+      '</script></head><body><main>' +
+      '<xpromo-nsfw-blocking-container><shreddit-blurred-container id="nsfw" blurred reason="nsfw"><div slot="revealed">post</div>' +
+      '</shreddit-blurred-container><a slot="view-in-app-button" href="https://reddit.app.link/">View in app</a></xpromo-nsfw-blocking-container>' +
+      '<shreddit-blurred-container id="spoiler" blurred reason="spoiler"><div slot="revealed">spoiler</div></shreddit-blurred-container>' +
+      '<configured-xpromo-modal></configured-xpromo-modal>' +
+      '<rpl-bottom-sheet dialog-classname="configured-xpromo configured-xpromo-bottom-sheet" open>Download the Reddit app</rpl-bottom-sheet>' +
+      '</main></body></html>',
+    risposte: {},
+    dopo: () => {
+      const s = document.createElement('rpl-bottom-sheet');
+      s.setAttribute('dialog-classname', 'configured-xpromo configured-xpromo-bottom-sheet');
+      document.body.appendChild(s);
+    },
+    controlla: () => ({
+      pannelli: document.querySelectorAll('xpromo-nsfw-blocking-container, configured-xpromo-modal, rpl-bottom-sheet[dialog-classname*="configured-xpromo"]').length,
+      app: document.querySelectorAll('[slot="view-in-app-button"]').length,
+      nsfw: document.getElementById('nsfw').hasAttribute('blurred'),
+      spoiler: document.getElementById('spoiler').hasAttribute('blurred')
+    }),
+    buono: (r) => r.pannelli === 0 && r.app === 0 && r.nsfw === false && r.spoiler === true },
+  // A bar fixed to the bottom of the screen: the button moves just above it, and goes back to
+  // 16 px when the bar goes.
+  { nome: 'il tasto si sposta sopra una barra fissa in fondo', url: URL_POST,
+    pagina: post('post-type="gif" domain="i.redd.it" content-href="https://i.redd.it/abc.gif"',
+      '<div id="barra" style="position:fixed;left:0;right:0;bottom:0;height:80px;background:#222"></div>'),
+    risposte: {},
+    controlla: async () => {
+      const t = document.getElementById('rb-reddit-dl');
+      const sopra = Math.round(innerHeight - t.getBoundingClientRect().bottom);
+      document.getElementById('barra').remove();
+      document.body.appendChild(document.createElement('p'));
+      await new Promise((r) => setTimeout(r, 600));
+      return { sopra, senza: Math.round(innerHeight - t.getBoundingClientRect().bottom) };
+    },
+    buono: (r) => r.sopra >= 88 && r.senza === 16 }
 ];
 
 (async () => {
@@ -97,6 +141,15 @@ const CASI = [
     const p = await ctx.newPage();
     await p.goto(c.url, { waitUntil: 'load' });
     await p.waitForTimeout(600);
+    if (c.controlla) {
+      if (c.dopo) { await p.evaluate(c.dopo); await p.waitForTimeout(400); }
+      const r = await p.evaluate(c.controlla);
+      const ok = c.buono(r);
+      console.log((ok ? 'OK  ' : 'FALLITA ') + c.nome + ': ' + JSON.stringify(r));
+      tutto = tutto && ok;
+      await ctx.close();
+      continue;
+    }
     const tasto = await p.evaluate(() => { const t = document.getElementById('rb-reddit-dl'); return t ? t.textContent : null; });
     let ok = tasto === c.tasto, dettaglio = { tasto };
     if (ok && c.tasto) {

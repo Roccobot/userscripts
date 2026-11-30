@@ -850,22 +850,32 @@ compare e la pagina non offre niente: si salvava a mano, una per una.
   video compresi. È l'applicazione della regola universale 'un carattere vietato ricevuto in
   input si normalizza', che qui aveva una falla in silenzio.
 
-## 🧡 Reddit Roccobot: il pannello dell'app sì, la verifica dell'età no
+## 🧡 Reddit Roccobot: niente pannelli dell'app, il velo 18+ aperto col tasto di Reddit
 
-Nato il 2026-11-29 (voce `Cortina`, richiesta dell'utente: *non deve bypassare il controllo
-dell'età: deve semplicemente lasciarmi la libertà di non usare l'app*), per il web mobile di Reddit.
+Nato il 2026-11-29 (voce `Cortina`, richiesta dell'utente: *deve semplicemente lasciarmi la libertà
+di non usare l'app*), per il web mobile di Reddit.
 
-- ⚠️⚠️ **Il confine, sua scelta**: lo script toglie il **solo** pannello che rimanda all'app e non
-  aggira la verifica dell'età, né va a prendere contenuti che Reddit non manda alla pagina. Misurato
-  il 2026-11-29 su un post per adulti, da anonimo: `<xpromo-nsfw-blocking-container>` avvolge il
-  `<shreddit-blurred-container>` di Reddit e, dalla sua ombra, gli mette sopra 'Contenuto per adulti
-  ... usa l'app' con un link `slot="view-in-app-button"`; `xpromo` è il nome che Reddit dà alle sue
-  promozioni dell'app. Sotto resta il velo web di Reddit col suo tasto 'Visualizza contenuti 18+',
-  che nel container rivela il post senza altro. Lo script rimette i figli del pannello al suo posto,
-  tranne quel link, e il tocco sul tasto di Reddit resta all'utente.
+- ⚠️⚠️ **Il confine, sua scelta**: lo script toglie i pannelli che rimandano all'app e apre il velo
+  18+ col tasto web di Reddit, e **non** va a prendere contenuti che Reddit non manda alla pagina, né
+  finge una verifica con documento o selfie se Reddit un giorno la chiedesse.
+  - **Dalla 1.1.0 il velo si apre da sé** (sua scelta del 2026-11-30: *l'ho già attivato nelle
+    Impostazioni e Reddit sa benissimo che sono maggiorenne*): lo script preme in ogni velo 18+
+    (`shreddit-blurred-container[reason="nsfw"]`) il tasto della sua ombra, 'Visualizza contenuti
+    18+', lo stesso tocco del lettore. Il contenuto è già nella pagina (slot `revealed`). I veli
+    `spoiler` restano. Nella 1.0.0 il tocco restava all'utente (sua prima scelta del 2026-11-29).
+  - **I due pannelli dell'app**, misurati il 2026-11-29 e il 2026-11-30 (`xpromo` è il nome che
+    Reddit dà alle sue promozioni dell'app):
+    - `<xpromo-nsfw-blocking-container>` avvolge il velo del post e, dalla sua ombra, gli mette sopra
+      'Contenuto per adulti ... usa l'app' con un link `slot="view-in-app-button"`: lo script rimette
+      i suoi figli al loro posto, tranne quel link;
+    - `<configured-xpromo-modal>` (tracciato come `page_fade_blocking`, motivo `nsfw_blocking_blur`)
+      apre, scorrendo, un `<rpl-bottom-sheet>` con `configured-xpromo` nel `dialog-classname`, che
+      sfoca tutta la pagina, ne blocca lo scorrimento e chiede di scaricare l'app (la schermata
+      dell'utente del 2026-11-30, dove copriva anche il pulsante dello script): lo script toglie
+      tutti e due, e la pagina torna a scorrere (misurato: da 0 a 500 px).
   - **Che cosa farebbe cambiare il lavoro**: se Reddit legasse il contenuto a una verifica vera
-    (documento, selfie, account verificato) e non lo mandasse più alla pagina, lo script non ha
-    niente da togliere e non si cerca un'altra strada.
+    (documento, selfie) e non lo mandasse più alla pagina, lo script non ha niente da aprire e non
+    si cerca un'altra strada.
 - **Il formato vero di ogni file** (scelta dell'utente), misurato lo stesso giorno: un post `gif` di
   `i.redd.it` è una GIF vera (l'indirizzo risponde `image/gif`), e la pagina ne mostra una copia in
   MP4 (`preview.redd.it/...?format=mp4`), che non si salva; RedGIFs e Imgur `.gifv` sono MP4.
@@ -881,6 +891,11 @@ dell'età: deve semplicemente lasciarmi la libertà di non usare l'app*), per il
   proxy cambia indirizzo fra le due chiamate e la seconda risponde 401; la conferma è del telefono.
 - **Il pulsante** vive solo sulla pagina di un post con una GIF o un video, segue la navigazione di
   Reddit senza ricaricamento e salva al secondo tocco (§ '📱 Sul telefono').
+  - **Dalla 1.1.0 si sposta sopra quello che il sito fissa in fondo allo schermo** (una barra, un
+    pannello): guarda che cosa c'è sotto la sua riga e, se è uno strato `fixed` o `sticky` attaccato
+    al fondo e più basso di metà schermo, sale 8 px sopra di lui; via lo strato, torna a 16 px. Uno
+    strato a tutto schermo resta escluso, o il pulsante uscirebbe dallo schermo. È diverso dal
+    margine per la barra degli indirizzi, che resta escluso (`Pillola-01`).
 - ⚠️ **Trappole del banco**: dal container il client HTTP di Playwright (`ctx.request`) non passa
   dal proxy e riceve `403 Blocked by egress policy` da `i.redd.it`, mentre `curl` passa; le pagine
   di Reddit, aperte nel browser automatico, superano la verifica anti-bot, che a `curl` risponde

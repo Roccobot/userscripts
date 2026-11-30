@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Reddit Roccobot
 // @namespace    https://roccobot.github.io/
-// @version      1.0.0
-// @description  Reddit on the mobile web without the app. On an 18+ post it takes away the panel that sends you to the app ('View in app'), and leaves Reddit's own web button to show the content: the age check stays Reddit's, and nothing the page does not receive is fetched. On a post page a button saves the GIF or the video in its real format: a Reddit GIF as GIF, a RedGIFs or Imgur 'GIF' as the MP4 it really is, a Reddit video as Reddit's ready MP4 with the sound in it, or without sound when Reddit has no ready file.
+// @version      1.1.0
+// @description  Reddit on the mobile web without the app. On 18+ posts it takes away the panels that send you to the app ('View in app', 'Download the Reddit app to continue') and opens the 18+ veil with Reddit's own web button, for an account that has 18+ content on: the content is the one already in the page, nothing is fetched from elsewhere. On a post page a button saves the GIF or the video in its real format: a Reddit GIF as GIF, a RedGIFs or Imgur 'GIF' as the MP4 it really is, a Reddit video as Reddit's ready MP4 with the sound in it, or without sound when Reddit has no ready file.
 // @author       Rocco Casadei, a.k.a. Roccobot
 // @icon         https://roccobot.github.io/userscripts/Roccobot.png
 // @match        https://www.reddit.com/*
@@ -38,19 +38,24 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  //  1. The app panel over 18+ posts
+  //  1. The app panels, and the 18+ veil
   // ═══════════════════════════════════════════════════════════════════════
-  // Measured on 2026-11-29 on the mobile web, logged out: an 18+ post page wraps the normal
-  // <shreddit-blurred-container> (Reddit's web veil, whose own button 'View NSFW content'
-  // reveals the post) in <xpromo-nsfw-blocking-container>, whose shadow root lays over it a
-  // panel 'Mature content ... use the app' with a slotted 'View in app' link. 'xpromo' is
-  // Reddit's name for its app promotions. The panel is taken away: its children go back in its
-  // place, except the 'View in app' link, and the veil underneath is left as it is, so the tap
-  // on Reddit's own button stays with the reader. Nothing is revealed or fetched here: if the
-  // page does not carry the content, there is nothing under the panel.
-  function togliPannelloApp(radice) {
-    const pannelli = radice.querySelectorAll ? radice.querySelectorAll('xpromo-nsfw-blocking-container') : [];
-    for (const p of pannelli) {
+  // Reddit's mobile web puts two app panels over 18+ posts ('xpromo' is Reddit's name for its
+  // app promotions), measured on 2026-11-29 and 2026-11-30:
+  // - <xpromo-nsfw-blocking-container> wraps the post's <shreddit-blurred-container> (Reddit's
+  //   web veil) and, from its shadow root, lays over it 'Mature content ... use the app' with a
+  //   slotted 'View in app' link: its children go back in its place, the link aside;
+  // - <configured-xpromo-modal> (tracked as 'page_fade_blocking', reason 'nsfw_blocking_blur')
+  //   opens an <rpl-bottom-sheet> whose dialog-classname holds 'configured-xpromo': it blurs the
+  //   whole page, locks the scroll and asks to download the app. Both go; removed, the page
+  //   scrolls again (measured: from 0 to 500 px).
+  // Then the veil itself: the owner's account has 18+ content on in Reddit's settings (his
+  // choice of 2026-11-30, 'Reddit knows I am an adult'), so the script presses Reddit's own web
+  // button 'View NSFW content' in each 18+ veil, the same tap the reader would make. The content
+  // is already in the page (slot 'revealed'); nothing is fetched from elsewhere, and a real
+  // identity check, should Reddit ever ask for one, is not touched. Spoiler veils stay.
+  function togliPannelliApp() {
+    for (const p of document.querySelectorAll('xpromo-nsfw-blocking-container')) {
       const genitore = p.parentNode;
       if (!genitore) continue;
       for (const figlio of Array.from(p.childNodes)) {
@@ -59,18 +64,35 @@
       }
       p.remove();
     }
+    for (const m of document.querySelectorAll('configured-xpromo-modal, rpl-bottom-sheet[dialog-classname*="configured-xpromo"]')) m.remove();
+  }
+
+  // The veil's button lives in its shadow root, which exists only once Reddit's code has run:
+  // a veil without it is tried again at the next change of the page. A veil just pressed waits
+  // two seconds before a second try, in case Reddit is still drawing it.
+  function apriVeli() {
+    for (const c of document.querySelectorAll('shreddit-blurred-container[reason="nsfw"][blurred]')) {
+      const tasto = c.shadowRoot && c.shadowRoot.querySelector('button');
+      if (!tasto) continue;
+      if (Date.now() - (+c.dataset.rbAperto || 0) < 2000) continue;
+      c.dataset.rbAperto = String(Date.now());
+      tasto.click();
+    }
   }
 
   function moduloPannello() {
-    togliPannelloApp(document);
+    let atteso = false;
+    const passa = function () {
+      atteso = false;
+      try { togliPannelliApp(); apriVeli(); } catch (e) { /* never break the page */ }
+    };
+    passa();
     try {
-      new MutationObserver(function (cambi) {
-        for (const c of cambi) for (const n of c.addedNodes) {
-          if (n.nodeType !== 1) continue;
-          if (n.localName === 'xpromo-nsfw-blocking-container') togliPannelloApp(n.parentNode || document);
-          else if (n.firstElementChild) togliPannelloApp(n);
-        }
-      }).observe(document.documentElement, { subtree: true, childList: true });
+      new MutationObserver(function () {
+        if (atteso) return;
+        atteso = true;
+        (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(passa);
+      }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['blurred'] });
     } catch (e) { /* never break the page */ }
   }
 
@@ -287,7 +309,7 @@
     b.type = 'button';
     const touch = matchMedia('(pointer: coarse)').matches;
     const st = {
-      'position': 'fixed', 'bottom': 'calc(16px + env(safe-area-inset-bottom, 0px))', 'top': 'auto',
+      'position': 'fixed', 'bottom': BASSO, 'top': 'auto',
       [touch ? 'left' : 'right']: '16px', [touch ? 'right' : 'left']: 'auto', 'z-index': '2147483647',
       'display': 'block', 'visibility': 'visible', 'opacity': '0.94',
       'min-width': '200px', 'box-sizing': 'border-box', 'text-align': 'center', 'white-space': 'nowrap',
@@ -301,6 +323,40 @@
     b.setAttribute('popover', 'manual');
     return b;
   }
+  // The button keeps clear of what the site pins to the bottom of the screen (a bar, a panel):
+  // on 2026-11-30 it sat over the button of Reddit's app panel. At its usual place it looks at
+  // what lies under its line, and if that belongs to a fixed or sticky layer anchored to the
+  // bottom and lower than half the screen, it moves just above it. A full-screen layer is not a
+  // bar, and is left out, or the button would leave the screen.
+  const BASSO = 'calc(16px + env(safe-area-inset-bottom, 0px))';
+  function strato(el) {
+    for (let n = el; n && n !== document.documentElement && n !== document.body;) {
+      const pos = getComputedStyle(n).position;
+      if (pos === 'fixed' || pos === 'sticky') return n;
+      n = n.parentElement || (n.getRootNode && n.getRootNode().host) || null;
+    }
+    return null;
+  }
+  function scostaDaiFissi(b) {
+    b.style.setProperty('bottom', BASSO, 'important');
+    const r = b.getBoundingClientRect();
+    if (!r.height || typeof document.elementsFromPoint !== 'function') return;
+    const h = window.innerHeight;
+    let cima = Infinity;
+    for (const x of [r.left + 4, r.left + r.width / 2, r.right - 4]) {
+      for (const y of [r.top + 2, r.top + r.height / 2, r.bottom - 2]) {
+        for (const el of document.elementsFromPoint(x, y)) {
+          if (el === b || b.contains(el)) continue;
+          const s = strato(el);
+          if (!s) continue;
+          const q = s.getBoundingClientRect();
+          if (q.height > 0 && q.height < h / 2 && q.bottom >= h - 4) cima = Math.min(cima, q.top);
+        }
+      }
+    }
+    if (cima !== Infinity) b.style.setProperty('bottom', Math.ceil(h - cima + 8) + 'px', 'important');
+  }
+
   function mostraInCima(b) {
     try {
       if (typeof b.showPopover === 'function' && !b.matches(':popover-open')) b.showPopover();
@@ -321,6 +377,7 @@
       if (b.textContent !== testo && !/^(✅|⚠️)/.test(b.textContent)) b.textContent = testo;
       b.title = 'Save the ' + media.etichetta + ' of this post';
       mostraInCima(b);
+      scostaDaiFissi(b);
     } catch (e) { /* never break the page */ }
   }
 
