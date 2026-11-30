@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Reddit Roccobot
 // @namespace    https://roccobot.github.io/
-// @version      1.1.0
-// @description  Reddit on the mobile web without the app. On 18+ posts it takes away the panels that send you to the app ('View in app', 'Download the Reddit app to continue') and opens the 18+ veil with Reddit's own web button, for an account that has 18+ content on: the content is the one already in the page, nothing is fetched from elsewhere. On a post page a button saves the GIF or the video in its real format: a Reddit GIF as GIF, a RedGIFs or Imgur 'GIF' as the MP4 it really is, a Reddit video as Reddit's ready MP4 with the sound in it, or without sound when Reddit has no ready file.
+// @version      1.1.1
+// @description  Reddit on the mobile web without the app. On 18+ posts it takes away the panels that send you to the app ('View in app', 'Download the Reddit app to continue') and opens the 18+ veil with Reddit's own web button, for an account that has 18+ content on: the content is the one already in the page, nothing is fetched from elsewhere. On a post page a button saves the GIF or the video in the format the page really plays: a Reddit, RedGIFs or Imgur 'GIF' as its MP4 (a Reddit GIF as GIF only when the page has no MP4), a Reddit video as Reddit's ready MP4 with the sound in it, or without sound when Reddit has no ready file.
 // @author       Rocco Casadei, a.k.a. Roccobot
 // @icon         https://roccobot.github.io/userscripts/Roccobot.png
 // @match        https://www.reddit.com/*
@@ -12,6 +12,8 @@
 // @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
 // @connect      i.redd.it
+// @connect      preview.redd.it
+// @connect      cf.preview.redd.it
 // @connect      v.redd.it
 // @connect      packaged-media.redd.it
 // @connect      api.redgifs.com
@@ -101,8 +103,13 @@
   // ═══════════════════════════════════════════════════════════════════════
   // The post of a post page is the <shreddit-post> whose permalink is the page's path. Its
   // attributes say the type and the linked file (content-href), measured on 2026-11-29:
-  // - post-type "gif" with content-href https://i.redd.it/<id>.gif: the file is a real GIF
-  //   (served as image/gif); the page plays an MP4 made from it, which is not the original;
+  // - post-type "gif" with content-href https://i.redd.it/<id>.gif: the uploaded file is a GIF,
+  //   and what the post page plays is the MP4 Reddit makes from it, the player's src
+  //   (preview.redd.it/<id>.gif?width=1000&format=mp4&s=...). That MP4 is what the post really
+  //   is for the reader, and it is saved (owner's correction of 2026-11-30): on his example it
+  //   is H.264 at the GIF's own size, 1000 x 1170 with the same 80 frames, and weighs
+  //   1,271,046 bytes against the GIF's 36,770,883. The GIF is the fallback when the page has no
+  //   MP4 (measured on 2026-11-30);
   // - domain redgifs.com, content-href https://www.redgifs.com/watch/<id>: the 'GIF' is an MP4;
   // - post-type "video" on v.redd.it: the player's packaged-media-json lists ready MP4 files,
   //   one per height (packaged-media.redd.it/.../m2-res_<h>p.mp4), with the sound in them
@@ -138,6 +145,21 @@
     } catch (e) { return null; }
   }
 
+  // The MP4 that the page plays for a Reddit GIF: of the player's src and its <source>s, the
+  // widest one marked format=mp4 (the feed plays narrower copies, the post page the widest).
+  function mp4DellaGif(post) {
+    const lettore = post.querySelector('shreddit-player, shreddit-player-2');
+    if (!lettore) return null;
+    const indirizzi = [lettore.getAttribute('src') || ''].concat(Array.from(lettore.querySelectorAll('source'), (s) => s.getAttribute('src') || ''));
+    let meglio = null;
+    for (const u of indirizzi) {
+      if (!/[?&]format=mp4(?:&|$)/.test(u)) continue;
+      const w = parseInt((u.match(/[?&]width=(\d+)/) || [])[1], 10) || Infinity;
+      if (!meglio || w > meglio.w) meglio = { url: u, w: w };
+    }
+    return meglio ? meglio.url : null;
+  }
+
   // A description of what the post can save, or null: { tipo, etichetta, estensione, ... }.
   function mediaDelPost(post) {
     if (!post) return null;
@@ -154,6 +176,8 @@
     if (m) return Object.assign(base, { via: 'diretto', url: 'https://i.imgur.com/' + m[1] + '.mp4', etichetta: 'GIF (MP4)', estensione: '.mp4' });
 
     if (/^https?:\/\/i\.redd\.it\/[^?#]+\.gif(?:$|[?#])/i.test(href)) {
+      const mp4 = mp4DellaGif(post);
+      if (mp4) return Object.assign(base, { via: 'diretto', url: mp4, etichetta: 'GIF (MP4)', estensione: '.mp4' });
       return Object.assign(base, { via: 'diretto', url: href, etichetta: 'GIF', estensione: '.gif' });
     }
 

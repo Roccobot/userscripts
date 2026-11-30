@@ -876,9 +876,16 @@ di non usare l'app*), per il web mobile di Reddit.
   - **Che cosa farebbe cambiare il lavoro**: se Reddit legasse il contenuto a una verifica vera
     (documento, selfie) e non lo mandasse più alla pagina, lo script non ha niente da aprire e non
     si cerca un'altra strada.
-- **Il formato vero di ogni file** (scelta dell'utente), misurato lo stesso giorno: un post `gif` di
-  `i.redd.it` è una GIF vera (l'indirizzo risponde `image/gif`), e la pagina ne mostra una copia in
-  MP4 (`preview.redd.it/...?format=mp4`), che non si salva; RedGIFs e Imgur `.gifv` sono MP4.
+- **Il formato vero è quello che la pagina riproduce** (sua scelta, precisata il 2026-11-30): un
+  post `gif` di `i.redd.it` si salva come l'MP4 che la pagina del post riproduce, la copia più larga
+  fra la `src` del lettore e le sue `<source>` (`preview.redd.it/<id>.gif?width=1000&format=mp4&s=...`);
+  la GIF caricata (`image/gif`) solo se la pagina non ha un MP4. RedGIFs e Imgur `.gifv` sono MP4.
+  - **Perché**: fino alla 1.1.0 si salvava la GIF caricata, e l'utente ha segnalato sul suo post
+    d'esempio una GIF da 37 MB al posto di un MP4 da 1,2 MB. Misurato quel giorno: MP4 H.264 da
+    1.271.046 byte e GIF da 36.770.883, tutti e due 1000 x 1170 con gli stessi 80 fotogrammi in
+    4 secondi, quindi l'MP4 non perde niente. Il lettore del feed riproduce copie più strette
+    (`width=252`, `563`, `640`), per questo si prende la più larga e il pulsante vive sulla pagina
+    del post.
 - **I video di Reddit si salvano col file pronto più alto di `packaged-media-json`** del lettore
   (`packaged-media.redd.it/.../m2-res_<altezza>p.mp4`), che contiene già l'audio (misurato con
   `ffprobe` sul 1280p: H.264 più AAC). Senza quel file, la traccia video più alta della
