@@ -123,7 +123,9 @@ script → modificare i valori → salvare (Ctrl+S).
   gestori sono agganciati al solo modulo di ricerca (`form[data-testid="mainSearchBar"]`)
   e alla lista dei suggerimenti (`#search-suggestions`), mai alla pagina intera, per non
   rifare il difetto dei listener globali descritto qui sotto. Se Qwant cambia quegli
-  attributi, resta il ricaricamento di prima.
+  attributi, resta il ricaricamento di prima. Il passaggio ai risultati non ricarica la
+  pagina, quindi una prova conta le richieste a `api.qwant.com/v3/search/`, non i
+  caricamenti.
 - **Immagini** (approccio *senza rete*, e dalla v2.7.0 *solo sulla scheda
   Immagini*): il modulo immagini **non fa nessuna chiamata di rete e non tocca
   `fetch`/`XHR`**. Ricava l'URL originale **solo dal DOM**: in particolare
@@ -533,7 +535,9 @@ peso**, e soprattutto un comportamento di visualizzazione controllato:
     diventava un ricaricamento. Lì lo script passa il file a Violentmonkey con
     `GM_download`, che lo salva con l'API di download del browser se nelle impostazioni di
     Violentmonkey è attiva **Use browser download API**; con l'opzione spenta il file non
-    arriva, e nessun errore lo segnala.
+    arriva, e nessun errore lo segnala. Il pannello di esportazione degli SVG, su quelle
+    pagine, non salva: il PNG e l'SVG ripulito nascono nella pagina come blob, e
+    `GM_download` non legge un blob della pagina.
   - **Ricerca immagine (dalla 3.1.0)** consegna l'immagine a un motore di ricerca per
     immagini, scelto nelle opzioni fra **Google Lens** (predefinito), **Yandex**, **Bing**
     e **TinEye**. ⚠️ La ricerca inversa la fa il **motore**, che si scarica l'immagine da
@@ -901,9 +905,10 @@ riconoscimento nella 2.19.1 e la sensibilità dello zoom col dito nella 2.20.0.
   dall'utente). Lo scorrimento nativo dentro il riquadro resta, perché è il riscontro visivo
   che il gesto è arrivato.
 - ⚠️ **La sonda RIPETE la logica di decisione dello userscript**, e dichiara in testa al
-  suo codice la versione a cui è allineata: se quel blocco cambia, va aggiornata insieme,
-  altrimenti riporta il falso invece di misurarlo. La nota è registrata anche in
-  `userscripts/CLAUDE.md`.
+  suo codice (`RIF_VERSIONE`) la versione di DIV con cui la copia è stata allineata: cambia
+  quando cambia il blocco 'ROTELLA NUDA' di `DIVRoccobot.user.js`, non a ogni versione dello
+  script. Se quel blocco cambia, la sonda va aggiornata insieme, altrimenti riporta il falso
+  invece di misurarlo. La regola è registrata anche nelle regole del progetto.
 
 
 ## ENF Roccobot
@@ -1011,7 +1016,10 @@ dallo script a fine scaricamento il browser lo può ignorare, e il tasto diceva
 > solo `Sec-Fetch-Dest` 403, con `Dest` diverso da `video` 403. Ne segue che
 > **aprire l'MP4 in una scheda nuova non funziona** (la navigazione manda
 > `Dest: document`): il file va preso dallo script, che quelle intestazioni le
-> manda. I `.m3u8` e i `.ts` passano comunque.
+> manda. I `.m3u8` e i `.ts` passano comunque. Per lo stesso motivo lo script non
+> salva con `GM_download`: con **Use browser download API** attiva in Violentmonkey la
+> richiesta parte dall'API di download del browser, che non manda `Sec-Fetch-Dest: video`,
+> e il CDN risponde 403.
 
 Avanzamento (percentuale, MB e barra) sul tasto stesso; un **secondo clic
 annulla** lo scaricamento in corso, e in una coda la interrompe. Il nome del file

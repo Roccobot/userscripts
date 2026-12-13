@@ -7,6 +7,12 @@
 // records every address asked for and answers from a table, so no network is needed. As in
 // tests/nsfwa-save.cjs, a click on <a download> counts only while a trusted event is being
 // dispatched, because mobile browsers drop a download started without a user gesture.
+// The pages are served with charset=utf-8: without it the dash in a title arrives garbled and the
+// file name check fails. Traps of a session's container, where the live sites are measured:
+// Playwright's own HTTP client (ctx.request) skips the proxy and gets '403 Blocked by egress
+// policy' from i.redd.it, while curl gets through; and the RedGIFs path cannot be tried there,
+// because the proxy changes address between the token and the file, and the second call answers
+// 401. The RedGIFs path is confirmed on the phone.
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
