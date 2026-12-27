@@ -928,7 +928,7 @@ I siti usano **player diversi**, quindi lo script li riconosce tutti:
 | enf-cmnf.cc | `<video><source src="....mp4">` (video.js) | MP4 diretto |
 | enf-cmnf.cc | `<video><source src="....m3u8">` (HLS self-hosted) | segmenti uniti in `.ts` |
 | enf-cmnf.cc | `<video src="....mp4">` (blocco video di WordPress) | MP4 diretto |
-| enfhub.com | hls.js su `cdn.enfhub.site/videos/<id>/master.m3u8` | variante migliore, unita in `.ts` |
+| enfhub.com | HLS su `cdn.enfhub.site/videos/<id>/master.m3u8`, o dietro `/api/catalog/media/` | variante migliore, unita in `.ts` |
 | xhamster.com | sorgenti nel payload della pagina | l'**mp4 firmato del CDN** alla risoluzione massima |
 
 ### Il picker (dalla 1.2.0)
@@ -984,12 +984,19 @@ segnaposto (`_TPL_`): senza quel filtro il picker mostrava tre voci per un video
 solo.
 
 Come trova la sorgente, in ordine di fiducia: **1)** una spia di rete installata
-a `document-start` annota gli URL `.m3u8`/`.mp4` che la pagina richiede davvero
-(indispensabile su enfhub, dove hls.js passa al `<video>` un `blob:` e l'URL non
-è nel DOM); **2)** il DOM (`<video>` e `<source>`); **3)** su enfhub l'**id del
-poster** (`thumbnails/<id>/`), da cui si ricava `videos/<id>/master.m3u8`;
-**4)** una scansione del testo della pagina. enfhub è una SPA: al cambio di
-indirizzo la spia si azzera, così non si scarica il video precedente.
+a `document-start`, che annota gli `.m3u8` e gli `.mp4` che la pagina chiede davvero
+e ogni risposta di tipo playlist, qualunque nome abbia l'indirizzo (indispensabile su
+enfhub, dove il player passa al `<video>` un `blob:` e l'URL non è nel DOM); **2)** il
+DOM (`<video>` e `<source>`); **3)** una scansione del testo della pagina.
+
+**Su enfhub** valgono solo le sorgenti del sito stesso, perché la pagina è piena di MP4
+pubblicitari (i banner di `cdn.enfhub.site/promo/` e quelli di altre reti). I video
+recenti sono dietro `/api/catalog/media/<id>/<gettone>`, senza estensione, che rinvia a un
+`master.m3u8` firmato: i nomi dentro la playlist si leggono rispetto all'indirizzo
+d'arrivo. Finché il player non chiede niente vale la sorgente scritta nella pagina, ma
+solo nella pagina da cui si è entrati nel sito: passando a un altro video senza ricaricare,
+il testo resta quello del primo. Ultimo ripiego, l'**id del poster** (`thumbnails/<id>/`),
+da cui si ricava `videos/<id>/master.m3u8`. Prova: `tests/enf-hub.cjs`.
 
 **HLS.** Legge la master playlist e sceglie la variante a banda **massima**, poi
 scarica i segmenti (5 alla volta, 3 ritentativi ciascuno) mantenendo l'ordine e
