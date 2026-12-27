@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ENF Roccobot
 // @namespace    https://roccobot.github.io/
-// @version      1.6.7
+// @version      1.6.8
 // @description  Adds a Download button to enf-cmnf.cc, enfhub.com and xhamster.com that saves the page's videos. On enf-cmnf.cc photo posts a second button packs every full-size image of the post into a single ZIP, built in the script itself with no external library: it takes the widest srcset candidate, retries the un-resized WordPress original (the -800x600 suffix hides a bigger file), skips avatars, icons and thumbnails from the sidebars, downloads a few images at a time and lists the failed ones once at the end. On xhamster it also forces the English site (no language subdomain) and picks the highest resolution on its own, asking only when the same resolution comes in more than one codec. Covers every player the two sites use: direct MP4 (<source> or <video src>), self-hosted HLS on cdn.enf-cmnf.cc, and enfhub's HLS (master.m3u8, read from the player or derived from the poster); HLS is fetched segment by segment and joined into one .ts file. On forum threads it opens a picker that lists the videos in page order with a thumbnail, the post number and the author, lets you tick several of them and downloads them one after the other, writing the post number into each filename. Progress on the button, second click cancels.
 // @author       Rocco Casadei, a.k.a. Roccobot
 // @icon         https://roccobot.github.io/userscripts/Roccobot.png
@@ -105,17 +105,53 @@
   // navigazione interna (enfhub è una SPA Next.js). Gli agganci sono
   // pass-through e in try/catch: non possono rompere il sito.
 
-  var sniffate = [];
+  // Each address is kept with the page it was asked from: enfhub changes page without a reload,
+  // and the player of the new page may ask for its stream before the script sees the change.
+  var spiati = [];        // { url, pagina }
+  // What the answers taught: which addresses are HLS playlists whatever their name, where a
+  // redirect ended, and which playlists are the variants of another one.
+  var playlist = {}, arrivo = {}, varianti = {};
+
+  function assolutoDa(u) {
+    var s = (typeof u === 'string') ? u : (u && u.url) ? u.url : String(u || '');
+    if (!s || /^(blob|data):/i.test(s)) return '';
+    return new URL(s, location.href).href;
+  }
 
   function ricordaUrl(u) {
     try {
-      if (!u) return;
-      var s = (typeof u === 'string') ? u : (u && u.url) ? u.url : String(u);
-      if (!s || s.indexOf('blob:') === 0 || s.indexOf('data:') === 0) return;
-      var abs = new URL(s, location.href).href;
-      if (!/\.(m3u8|mp4)(\?|#|$)/i.test(abs)) return;
-      if (sniffate.indexOf(abs) === -1) sniffate.push(abs);
+      var abs = assolutoDa(u);
+      if (!abs || !(playlist[abs] || /\.(m3u8|mp4)(\?|#|$)/i.test(abs))) return;
+      var pagina = location.pathname;
+      if (!spiati.some(function (x) { return x.url === abs && x.pagina === pagina; })) spiati.push({ url: abs, pagina: pagina });
     } catch (e) { /* mai rompere la pagina */ }
+  }
+
+  // The recent videos of enfhub ask for `/api/catalog/media/<id>/<token>`, which has no
+  // extension and redirects to a signed master.m3u8 on the CDN: the name says nothing, the
+  // type of the answer does. The variants of a master playlist are noted too: there they sit
+  // beside it (`1080p.m3u8`), so the folder does not tell them apart.
+  function eTipoPlaylist(tipo) { return /mpegurl/i.test(tipo || ''); }
+
+  function ricordaPlaylist(chiesto, finale, testo) {
+    try {
+      var abs = assolutoDa(chiesto);
+      if (!abs) return;
+      playlist[abs] = 1;
+      arrivo[abs] = finale || abs;
+      if (/#EXT-X-STREAM-INF/i.test(testo || '')) {
+        testo.split(/\r?\n/).forEach(function (r) {
+          r = r.trim();
+          if (r && r[0] !== '#') varianti[new URL(r, arrivo[abs]).href] = 1;
+        });
+      }
+      ricordaUrl(abs);
+    } catch (e) {}
+  }
+
+  function sniffate() {
+    return spiati.filter(function (x) { return x.pagina === location.pathname && !varianti[x.url]; })
+      .map(function (x) { return x.url; });
   }
 
   try {
@@ -123,7 +159,14 @@
     if (typeof fetch0 === 'function') {
       W.fetch = function (risorsa) {
         try { ricordaUrl(typeof risorsa === 'string' ? risorsa : (risorsa && risorsa.url)); } catch (e) {}
-        return fetch0.apply(this, arguments);
+        var attesa = fetch0.apply(this, arguments);
+        try {
+          attesa.then(function (r) {
+            if (!eTipoPlaylist(r.headers.get('content-type'))) return;
+            r.clone().text().then(function (t) { ricordaPlaylist(risorsa, r.url, t); }, function () {});
+          }, function () {});
+        } catch (e) {}
+        return attesa;
       };
     }
   } catch (e) {}
@@ -132,7 +175,16 @@
     var open0 = W.XMLHttpRequest && W.XMLHttpRequest.prototype && W.XMLHttpRequest.prototype.open;
     if (typeof open0 === 'function') {
       W.XMLHttpRequest.prototype.open = function (metodo, url) {
-        try { ricordaUrl(url); } catch (e) {}
+        try {
+          ricordaUrl(url);
+          this.addEventListener('load', function () {
+            try {
+              if (!eTipoPlaylist(this.getResponseHeader('content-type'))) return;
+              var testo = (this.responseType === '' || this.responseType === 'text') ? this.responseText : '';
+              ricordaPlaylist(url, this.responseURL, testo);
+            } catch (e) {}
+          });
+        } catch (e) {}
         return open0.apply(this, arguments);
       };
     }
@@ -144,10 +196,11 @@
   // enf-cmnf.cc:  a) <video><source src="....mp4">        (video.js, il caso più comune)
   //               b) <video><source src="....m3u8">       (HLS self-hosted, playlist diretta)
   //               c) <video src="....mp4">                (blocco video di WordPress)
-  // enfhub.com:   d) hls.js su cdn.enfhub.site/videos/<id>/master.m3u8 (master + varianti)
+  // enfhub.com:   d) HLS on cdn.enfhub.site/videos/<id>/master.m3u8, and for the recent videos
+  //                  behind /api/catalog/media/<id>/<token> (see `ricordaPlaylist`)
 
-  function eMedia(u) { return /\.(m3u8|mp4|webm|mkv|mov)(\?|#|$)/i.test(u || ''); }
-  function eHls(u)   { return /\.m3u8(\?|#|$)/i.test(u || ''); }
+  function eMedia(u) { return eHls(u) || /\.(mp4|webm|mkv|mov)(\?|#|$)/i.test(u || ''); }
+  function eHls(u)   { return Boolean(playlist[u]) || /\.m3u8(\?|#|$)/i.test(u || ''); }
 
   function assoluto(u) {
     try { return new URL(u, location.href).href; } catch (e) { return u; }
@@ -254,22 +307,38 @@
     return out;
   }
 
-  // d) enfhub: l'id del video compare nel poster (thumbnails/<id>/) e nel payload
-  //    RSC della pagina (videos/<id>/master.m3u8). Il poster è quello del player
-  //    ATTUALE, quindi ha la precedenza; del payload si prende l'ultima occorrenza
-  //    perché a ogni navigazione interna Next.js ne accoda uno nuovo.
+  // d) enfhub. Its pages are full of MP4s that are not the video: the banners of
+  //    cdn.enfhub.site/promo/ (fifteen in the text of a page) and the adverts of other
+  //    networks, some inside a <video>. So on this site only what is listed here counts:
+  //    1. the playlists and files of the site the player of THIS page asked for;
+  //    2. until the player asks, the source written in the page, which is the one it will ask
+  //       for. ⚠️ Only on the page the site was entered from: moving to another video leaves the
+  //       text of the first one in place, and its source with it;
+  //    3. the address made from the poster of the player, for the older videos.
+  var paginaIniziale = location.pathname;
+
+  function suEnfhub() { return /(^|\.)enfhub\.com$/i.test(location.hostname); }
+
+  function eDiEnfhub(u) {
+    try { return /(^|\.)enfhub\.(com|site)$/i.test(new URL(u).hostname) && !scarta(u); } catch (e) { return false; }
+  }
+
   function fontiEnfhub() {
     var out = [];
     try {
-      if (!/(^|\.)enfhub\.com$/i.test(location.hostname)) return out;
+      out = sniffate().concat(fontiDalDom()).filter(eDiEnfhub);
+      if (out.length) return out;
+      if (location.pathname === paginaIniziale) {
+        out = dalTesto('enfhub', function (html) {
+          var re = /\\?"src\\?"\s*:\s*\\?"([^"\\]+)\\?"\s*,\s*\\?"mediaType\\?"\s*:\s*\\?"hls/g, m, u = [];
+          while ((m = re.exec(html)) !== null) u.push(assoluto(m[1]));
+          return u;
+        }).filter(eDiEnfhub);
+        out.forEach(function (u) { playlist[u] = 1; });
+        if (out.length) return out;
+      }
       var id = idDalPoster();
       if (id) out.push('https://cdn.enfhub.site/videos/' + id + '/master.m3u8');
-      var ultimo = dalTesto('enfhub', function (html) {
-        var re = /videos\\?\/(\d+)\\?\/master\.m3u8/g, m, u = null;
-        while ((m = re.exec(html)) !== null) u = m[1];
-        return u ? [u] : [];
-      })[0];
-      if (ultimo) out.push('https://cdn.enfhub.site/videos/' + ultimo + '/master.m3u8');
     } catch (e) {}
     return out;
   }
@@ -317,16 +386,17 @@
   // 2026-08-17). Le varianti a risoluzione più bassa non arrivano più qui, perché su
   // xhamster vale il solo estrattore del sito.
   function scarta(u) {
-    return /_TPL_|\/thumb-|thumb-v\d+\.|\.t\.mp4(\?|#|$)|\/sprite|\/preview/i.test(u || '');
+    return /_TPL_|\/promo\/|\/thumb-|thumb-v\d+\.|\.t\.mp4(\?|#|$)|\/sprite|\/preview/i.test(u || '');
   }
 
   // Un manifest figlio (la variante) non è un video in più: se una playlist sta
   // dentro la cartella di un'altra playlist, si tiene solo quella padre.
   function togliVarianti(lista) {
-    var cartelle = lista.filter(eHls).map(function (u) { return u.replace(/[^/]*$/, ''); });
+    function cartella(u) { return (arrivo[u] || u).replace(/[^/]*$/, ''); }
+    var cartelle = lista.filter(eHls).map(cartella);
     return lista.filter(function (u) {
       if (!eHls(u)) return true;
-      var mia = u.replace(/[^/]*$/, '');
+      var mia = cartella(u);
       return !cartelle.some(function (c) { return c !== mia && mia.indexOf(c) === 0; });
     });
   }
@@ -342,16 +412,15 @@
     // la più bassa) e il picker la offriva accanto a quella giusta. Chi conosce il
     // sito sa già qual è la sorgente da prendere, e le voci in più sono solo rumore.
     if (perSito.length) return perSito;
-    var tutte = [].concat(
-      sniffate.filter(eMedia),
+    var tutte = suEnfhub() ? fontiEnfhub() : [].concat(
+      sniffate().filter(eMedia),
       fontiDalDom(),
-      fontiEnfhub(),
       fontiDallHtml()
     );
     var viste = {}, uniche = [];
     for (var i = 0; i < tutte.length; i++) {
       var u = tutte[i];
-      if (!u || viste[u] || scarta(u)) continue;
+      if (!u || viste[u] || varianti[u] || scarta(u)) continue;
       viste[u] = 1;
       uniche.push(u);
     }
@@ -449,13 +518,14 @@
   }
 
   function videoDellaPagina() {
-    var voci = [], visti = {};
+    var voci = [], visti = {}, buone = fonti();
     try {
       var video = document.querySelectorAll('video');
       for (var i = 0; i < video.length; i++) {
         var v = video[i];
         var url = urlDiUnVideo(v);
         if (!url || visti[url]) continue;
+        if (suEnfhub() && buone.indexOf(url) === -1) continue;   // an advert
         visti[url] = 1;
         var cont = postContenitore(v);
         voci.push({
@@ -471,7 +541,7 @@
     // di un flusso visto solo dalla spia, o di un player dentro un iframe) vanno in
     // coda e lo DICONO: non hanno un posto nella pagina, quindi inventarglielo
     // sarebbe peggio che ammetterlo.
-    var resto = fonti().filter(function (u) { return !visti[u]; });
+    var resto = buone.filter(function (u) { return !visti[u]; });
     for (var k = 0; k < resto.length; k++) {
       var qx = qualitaXh[resto[k]];
       voci.push({
@@ -668,7 +738,9 @@
     'Sec-Fetch-Site': 'same-site'
   };
 
-  function chiedi(url, tipoRisposta) {
+  // `conArrivo`: answers { testo, url } with the address the redirects ended at. The names inside
+  // a playlist are relative to that one, not to the one asked for.
+  function chiedi(url, tipoRisposta, conArrivo) {
     return new Promise(function (risolvi, rifiuta) {
       GM_xmlhttpRequest({
         method: 'GET',
@@ -677,7 +749,10 @@
         responseType: tipoRisposta || undefined,
         headers: INTESTAZIONI_MEDIA,
         onload: function (r) {
-          if (r.status >= 200 && r.status < 300) risolvi(tipoRisposta ? r.response : r.responseText);
+          if (r.status >= 200 && r.status < 300) {
+            risolvi(conArrivo ? { testo: r.responseText, url: r.finalUrl || arrivo[url] || url }
+              : tipoRisposta ? r.response : r.responseText);
+          }
           else rifiuta(new Error('HTTP ' + r.status));
         },
         onerror: function () { rifiuta(new Error('network')); },
@@ -1075,13 +1150,14 @@
   // file .ts (i segmenti sono MPEG-TS: concatenarli dà un flusso valido).
   async function scaricaHls(url, nome, btn, handle) {
     mostra(btn, '⏳ Playlist...');
-    var testo = await chiedi(url);
-    if (/#EXT-X-STREAM-INF/i.test(testo)) {
-      var v = scegliVariante(testo, url);
+    var risposta = await chiedi(url, '', true);
+    if (/#EXT-X-STREAM-INF/i.test(risposta.testo)) {
+      var v = scegliVariante(risposta.testo, risposta.url);
       if (!v) throw new Error('no variant in the master playlist');
-      url = v.url;
-      testo = await chiedi(url);
+      risposta = await chiedi(v.url, '', true);
     }
+    var testo = risposta.testo;
+    url = risposta.url;
     var pl = leggiPlaylist(testo, url);
     var segs = pl.segmenti;
     if (!segs.length) throw new Error('playlist with no segments');
@@ -1757,7 +1833,7 @@
   function cambioPagina() {
     if (location.href === ultimoHref) return;
     ultimoHref = location.href;
-    sniffate = [];
+    spiati = spiati.filter(function (x) { return x.pagina === location.pathname; });
     chiudiElenco();
     aggiorna();
   }
