@@ -2,195 +2,230 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Userscript</title>
 <meta name="description" content="Gli userscript di Roccobot per Violentmonkey, un tocco dall'installazione.">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#43b59e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d3a33" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="Roccobot.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap">
 <!--
   The install page of Roccobot's userscripts. The list of scripts lives in SCRIPTS below and
   nowhere else; each version is read at runtime from the script's own @version, so the page
-  never shows a stale number. Every text reaches the page through textContent. Theme and
+  never shows a stale number. Every text reaches the page through textContent. It wears the style
+  of RoccoHub: a seamless mosaic of flat tiles under the ROCCOBOT name in giant letters. Theme and
   language follow the system on open; the footer controls flip them for this visit only,
   with nothing stored. Author: Rocco Casadei, a.k.a. Roccobot
 -->
 <style>
-  /* A fallback measured on Archivo, so the swap to the web font does not move the page (the
-     Vaglio audit measured a layout shift of 0.12 at 390 px). Arial at the width of Archivo:
-     size-adjust is the ratio of the two widths on the page's own sentences, measured in
-     Chromium for each weight the page uses (400, 600, 700); the ascent and descent are
+  /* A fallback measured on Archivo, so the swap to the web font does not move the page: Arial at
+     the width of Archivo, with size-adjust the ratio of the two widths on the page's own texts,
+     measured in Chromium for each weight and width the page uses; the ascent and descent are
      Archivo's (0.88 and 0.21 em), divided by size-adjust. Where Arial is missing (Android) the
-     face is skipped, and the next font of the stack is used as before. */
+     face is skipped, and the next font of the stack is used. */
   @font-face {
-    font-family: "Archivo ripiego"; font-weight: 400 500;
+    font-family: "Archivo ripiego"; font-weight: 500;
     src: local("Arial"), local("ArialMT"), local("Liberation Sans");
-    size-adjust: 98.4%; ascent-override: 89.4%; descent-override: 21.3%; line-gap-override: 0%;
-  }
-  @font-face {
-    font-family: "Archivo ripiego"; font-weight: 600;
-    src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
-    size-adjust: 95%; ascent-override: 92.6%; descent-override: 22.1%; line-gap-override: 0%;
+    size-adjust: 99.8%; ascent-override: 88.2%; descent-override: 21%; line-gap-override: 0%;
   }
   @font-face {
     font-family: "Archivo ripiego"; font-weight: 700;
     src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
-    size-adjust: 98.3%; ascent-override: 89.5%; descent-override: 21.4%; line-gap-override: 0%;
+    size-adjust: 97.8%; ascent-override: 90%; descent-override: 21.5%; line-gap-override: 0%;
   }
+  @font-face {
+    font-family: "Archivo ripiego"; font-weight: 800;
+    src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+    size-adjust: 105%; ascent-override: 83.8%; descent-override: 20%; line-gap-override: 0%;
+  }
+  /* The mosaic of the design system, as in RoccoHub (hub/index.html of roccobot.github.io). Each
+     colour is written once with its two values, light and dark: light-dark() picks one by the colour
+     scheme in use, the system's or the one the footer sets on the root. */
   :root {
-    color-scheme: light;
-    --turchese: #43b59e;
-    --petrolio: #00727b;
-    --accento: var(--turchese);
-    --contenuto-su-accento: #00382f;
-    --testo-accento: #0b6b5b;
-    --fondo: #fcfbf8;
-    --superficie: #fffefc;
-    --testo: #1a1c1b;
-    --testo-secondario: #5b6360;
-    --contorno: #79817d;
-    --linea: #dad9d5;
-    --raggio-pieno: 999px;
-    --raggio-scheda-web: 14px;
-    --tipo: Archivo, "Archivo ripiego", "Helvetica Neue", Arial, sans-serif;
+    color-scheme: light dark;
+    --paper: light-dark(#fcfbf8, #151b1a);
+    --ink: light-dark(#151b1a, #f3f1ee);
+    --teal: light-dark(#43b59e, #14594d);
+    --mint: light-dark(#a3ddd0, #1f6f61);
+    --deep: light-dark(#00727b, #063d43);
+    --coral: light-dark(#ff7a66, #8f2f20);
+    --blush: light-dark(#ffc6bc, #5a1f15);
+    --on-teal: light-dark(#0b2420, #e9fff8);
+    --on-coral: light-dark(#2a0d08, #ffe7e2);
+    --on-deep: light-dark(#fcfbf8, #eafcff);
+    /* the opening: the band and the letters of the name */
+    --stage: light-dark(#43b59e, #0d3a33);
+    --stage-ink: light-dark(#0b2420, #e9fff8);
+    --stage-a: light-dark(#fcfbf8, #43b59e);
+    --stage-b: light-dark(#ff5f4a, #ff6c57);
+    --stage-c: light-dark(#00727b, #1d8a92);
+    --gut: clamp(20px, 1.9vw, 34px);
+    --out: cubic-bezier(.16, 1, .3, 1);
+    --type: Archivo, "Archivo ripiego", "Helvetica Neue", Arial, sans-serif;
   }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      color-scheme: dark;
-      --accento: var(--petrolio);
-      --contenuto-su-accento: #ffffff;
-      --testo-accento: #4fd9be;
-      --fondo: #151b1a;
-      --superficie: #1e2523;
-      --testo: #e4e9e7;
-      --testo-secondario: #a9b3b0;
-      --contorno: #8a9490;
-      --linea: #3c4442;
-    }
-  }
-  :root[data-theme="dark"] {
-    color-scheme: dark;
-    --accento: var(--petrolio);
-    --contenuto-su-accento: #ffffff;
-    --testo-accento: #4fd9be;
-    --fondo: #151b1a;
-    --superficie: #1e2523;
-    --testo: #e4e9e7;
-    --testo-secondario: #a9b3b0;
-    --contorno: #8a9490;
-    --linea: #3c4442;
-  }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
   /* two languages, one shown: Italian when data-lang is absent or "it"; English when "en" */
   :root:not([data-lang="en"]) [lang="en"], :root[data-lang="en"] [lang="it"]:not(html) { display: none !important; }
+  /* A display rule would beat the UA's [hidden], so the attribute is made to win */
+  [hidden] { display: none !important; }
   * { box-sizing: border-box; }
+  html { background: var(--stage); }
   body {
-    margin: 0; background: var(--fondo); color: var(--testo);
-    font: 400 1rem/1.45 var(--tipo); -webkit-font-smoothing: antialiased;
+    margin: 0; min-height: 100vh; min-height: 100svh; background: var(--paper); color: var(--ink);
+    font: 500 16px/1.35 var(--type); -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
-  main { max-width: 46rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
-  /* The mark and the title side by side, centred. The image is shown whole, with no rounding.
-     The glyph fills about 93% of its square, so an image of about 1.7rem matches the capital height
-     (about 0.72em) of a 2rem title. */
-  header { display: flex; align-items: center; justify-content: center; gap: .6rem; margin-bottom: .8rem; }
-  header img { width: auto; height: 1.7rem; display: block; }
-  h1 { font-size: 2rem; line-height: 1; margin: 0; font-weight: 600; letter-spacing: -.01em; }
-  p { text-wrap: pretty; }
-  .intro { color: var(--testo-secondario); margin: 0 0 1.6rem; text-align: center; }
-  .intro a { color: var(--testo-accento); }
-  .list { display: grid; gap: .9rem; }
-  .card {
-    background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio-scheda-web);
-    padding: 1rem 1.1rem; display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; align-items: center;
-  }
-  .name { font-weight: 700; font-size: 1.05rem; margin: 0; }
-  .ver { color: var(--testo-secondario); font-weight: 400; font-size: .85rem; margin-left: .4rem; white-space: nowrap; }
-  .site { grid-column: 1; color: var(--testo-accento); font-size: .85rem; margin: 0; }
-  /* A list of sites takes the whole width of the card, under the install button: beside it, at
-     390 px, the first site went alone on its line. */
-  .card.sites .install { grid-row: 1; }
-  .card.sites .site { grid-column: 1 / -1; }
-  .blurb { grid-column: 1 / -1; margin: .35rem 0 0; }
-  .more { grid-column: 1 / -1; font-size: .85rem; margin: .2rem 0 0; }
-  .more a { color: var(--testo-secondario); position: relative; }
-  /* A 44 px touch area, centred on the link, that leaves the line as it is */
-  .more a::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
-  .install {
-    grid-column: 2; grid-row: 1 / span 2; text-decoration: none; font-weight: 700;
-    background: var(--accento); color: var(--contenuto-su-accento); border-radius: var(--raggio-pieno); padding: .65rem 1.1rem;
-    min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap;
-  }
-  .install:focus-visible, .ctl:focus-visible, .dot:focus-visible {
-    outline: 2px solid var(--testo-accento); outline-offset: 2px;
-  }
-  footer { color: var(--testo-secondario); font-size: .85rem; margin-top: 2rem; display: flex; justify-content: center; }
-  .foot-ctls { display: flex; align-items: center; justify-content: center; gap: .35rem; }
-  /* Compact pills in the footer: icon (and short language code), 44 px touch, full radius.
-     Shorter than the design-page labeled pills so they sit beside the mark without crowding. */
-  .ctl {
-    display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
-    min-width: 44px; min-height: 44px; padding: 0 .7rem;
-    border: 1px solid var(--contorno); border-radius: var(--raggio-pieno);
-    background: var(--superficie); color: var(--testo); font: 600 .8125rem/1 var(--tipo);
-    white-space: nowrap; cursor: pointer;
-  }
-  .ctl:hover { border-color: var(--testo-accento); }
-  .ctl svg { width: 1.1rem; height: 1.1rem; flex: none; }
+  h1, h2, h3, p, ul { margin: 0; padding: 0; }
+  ul { list-style: none; display: grid; }
+  a { color: inherit; }
+
+  /* The name, still until the pointer enters its band; it is the link to the presentation page */
+  .head { background: var(--stage); overflow: clip; padding: calc(env(safe-area-inset-top, 0px) + var(--gut)) var(--gut) var(--gut); touch-action: manipulation; }
+  .home { display: block; max-width: 920px; margin: 0 auto; }
+  .logo { display: block; width: 100%; height: auto; overflow: visible; fill: var(--stage-ink); }
+  .logo .ar { fill: none; stroke-width: 64; stroke: var(--stage-ink); }
+  .logo .a { stroke: var(--stage-a); }
+  .logo .b { stroke: var(--stage-b); }
+  .logo .c { stroke: var(--stage-c); }
+  .logo text { font: 700 86px/1 var(--type); font-stretch: 108%; letter-spacing: -.025em; }
+
+  /* A strip of the mosaic: a tile with its title, then one tile per script, with no gaps */
+  .strip { display: grid; }
+  .t { position: relative; background: var(--bg); color: var(--fg); padding: calc(var(--gut) * .8) var(--gut); min-width: 0; }
+  .c-teal { --bg: var(--teal); --hv: light-dark(#66cbb6, #1b6c5e); --fg: var(--on-teal); }
+  .c-mint { --bg: var(--mint); --hv: light-dark(#7fd0be, #237a6b); --fg: var(--on-teal); }
+  .c-deep { --bg: var(--deep); --hv: light-dark(#00606a, #0d5a62); --fg: var(--on-deep); }
+  .c-coral { --bg: var(--coral); --hv: light-dark(#ff9585, #a83a29); --fg: var(--on-coral); }
+  .c-blush { --bg: var(--blush); --hv: light-dark(#ffaea1, #71291d); --fg: var(--on-coral); }
+  .hd h1, .hd h2 { font-size: clamp(32px, 2.7vw, 56px); line-height: .95; font-weight: 800; letter-spacing: -.045em; font-stretch: 104%; text-wrap: balance; }
+  .intro { margin-top: 10px; text-wrap: pretty; }
+
+  /* Links inside a tile: underlined, and with a 44 px touch area that does not move the layout */
+  .lk { position: relative; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em;
+        text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+  .lk::after { content: ""; position: absolute; left: -.35rem; right: -.35rem; top: 50%; height: 44px; transform: translateY(-50%); }
+  .lk:hover, .lk:focus-visible { text-decoration-color: currentColor; }
+
+  /* One tile per script: the name, where it works, what it does, then on the last line the install
+     button, the link to the README and the version */
+  .card { display: flex; flex-direction: column; isolation: isolate; overflow: clip; }
+  .name { font-size: clamp(28px, 2.3vw, 56px); line-height: 1; font-weight: 800; letter-spacing: -.04em; text-wrap: balance; }
+  .site, .blurb, .intro, .acts { font-size: clamp(16px, 1.15vw, 24px); }
+  .site { margin-top: 8px; font-weight: 700; text-wrap: pretty; }
+  .blurb { margin-top: 6px; max-width: 34em; text-wrap: pretty; }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: auto; padding-top: 20px; font-weight: 700; }
+  .install { display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: 22px; background: var(--fg); color: var(--bg); text-decoration: none; white-space: nowrap; }
+  .install:hover, .install:focus-visible { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .ver { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+  /* Under the pointer, or with Tab inside it, a sheet of colour climbs the tile */
+  .card::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--hv); transform: scaleY(0); transform-origin: 50% 100%; }
+  .card:hover::before, .card:has(:focus-visible)::before { transform: none; }
+
+  /* The footer: language, theme and the small mark on the left; on the far right the dot, the
+     on-off key of the hidden scripts, which has no link look */
+  .foot { display: flex; align-items: center; gap: 4px; padding: calc(var(--gut) * .5) calc(var(--gut) - 13px) calc(env(safe-area-inset-bottom, 0px) + var(--gut) * .5); }
+  /* The browser may paint before the script has built the tiles: the footer waits for them, or it
+     would jump down the page */
+  main:has(#list:empty) + .foot { visibility: hidden; }
+  .ctl, .dot { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: none; color: inherit; cursor: pointer; }
+  .ctl { font: 700 15px/1 var(--type); }
+  .dot { margin-left: auto; font: 500 24px/1 var(--type); }
+  .ctl:hover, .ctl:focus-visible, .dot:hover, .dot:focus-visible { background: color-mix(in srgb, currentColor 14%, transparent); }
+  .ctl svg { width: 18px; height: 18px; }
   .ctl-stack { display: inline-grid; }
   .ctl-stack > span { grid-area: 1 / 1; visibility: hidden; }
   .ctl-stack > span[data-on] { visibility: visible; }
-  /* A display rule would beat the UA's [hidden], so the attribute is made to win */
-  [hidden] { display: none !important; }
-  .list + .list { margin-top: .9rem; }
-  /* The small mark in the footer block: brand only, not a control */
-  .mark { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; color: var(--testo-secondario); }
-  .mark svg { width: 1.1rem; height: auto; }
-  /* The dot under the footer: the on-off key for the hidden scripts. Same colour as the text,
-     no link look; the touch area is 44 px. */
-  .dot-row { display: flex; justify-content: center; margin-top: 2.5rem; }
-  .dot {
-    width: 2.75rem; height: 2.75rem; padding: 0; background: none; border: 0;
-    color: var(--testo-secondario); font: 400 1.5rem/1 var(--tipo); text-decoration: none; cursor: pointer;
+  .mark { display: grid; place-items: center; width: 44px; height: 44px; }
+  .mark svg { width: 18px; height: auto; }
+  /* Keyboard navigation shows no ring: what Tab reaches changes as under the pointer */
+  :focus-visible { outline: none; }
+
+  /* The last tile takes the rest of its row, so no row has a hole at any width */
+  @media (min-width: 620px) {
+    .list { grid-template-columns: 1fr 1fr; }
+    .list > li { min-height: 220px; }
+    .list > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
   }
-  .dot:focus-visible { outline-offset: -4px; border-radius: 10px; }
+  @media (min-width: 1200px) {
+    .strip { grid-template-columns: 1fr 4fr; }
+    .list { grid-template-columns: repeat(3, 1fr); }
+    .list > li { min-height: 22vw; }
+    /* The first strip fills the window down to the footer: what is left once the name (its band is
+       920 units of the drawing, 223 px, and two gutters) and the footer (44 px and a gutter) are in */
+    #list > li { min-height: max(22vw, calc(100svh - 267px - var(--gut) * 3)); }
+    .list > li:last-child:nth-child(3n + 1) { grid-column: span 3; }
+    .list > li:last-child:nth-child(3n + 2) { grid-column: span 2; }
+    .list > li:last-child:nth-child(3n) { grid-column: auto; }
+  }
+  /* Where a column is narrowest the sites are set condensed, so a list of three stays on
+     its line */
+  @media (max-width: 359.98px), (min-width: 620px) and (max-width: 699.98px), (min-width: 1200px) and (max-width: 1379.98px) { .site { font-stretch: 84%; } }
   @media (prefers-reduced-motion: no-preference) {
-    .ctl { transition: background-color .16s, border-color .16s, color .16s; }
+    .lk { transition: text-decoration-color .16s; }
+    .ctl, .dot { transition: background-color .16s; }
+    .card::before { transition: transform .5s var(--out); }
   }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <img src="Roccobot.png" alt="">
-    <h1><span lang="it">Userscript</span><span lang="en">Userscripts</span></h1>
+  <header class="head" id="head">
+    <!-- The drawing of the presentation page, at rest: x and y of each piece are the centre the script moves -->
+    <a class="home" href="../" aria-label="Rocco 'Roccobot' Casadei: pagina di presentazione" data-label-it="Rocco 'Roccobot' Casadei: pagina di presentazione" data-label-en="Rocco 'Roccobot' Casadei: about page">
+    <svg class="logo" viewBox="0 -254 2097 508" aria-hidden="true">
+      <path class="ar b" data-l="1" data-x="363" data-y="0" transform="translate(363 0)" d="M0 -110A110 110 0 1 1 0 110A110 110 0 1 1 0 -110Z"/>
+      <path class="ink" data-l="7" data-x="1982" data-y="0" transform="translate(1982 0)" d="M-32 -142L32 -142L32 142L-32 142Z"/>
+      <path class="ink" data-l="0" data-x="128.8" data-y="78" transform="translate(128.8 78)" d="M-84.69 -64L-6.19 -64L84.69 64L6.19 64Z"/>
+      <path class="ink" data-l="5" data-x="1375" data-y="0" transform="translate(1375 0)" d="M-32 -142L32 -142L32 142L-32 142Z"/>
+      <path class="ink" data-l="0" data-x="32" data-y="0" transform="translate(32 0)" d="M-32 -142L32 -142L32 142L-32 142Z"/>
+      <path class="ink" data-l="7" data-x="1982" data-y="-110" transform="translate(1982 -110)" d="M-115 -32L115 -32L115 32L-115 32Z"/>
+      <path class="ar ink" data-l="2" data-turn="1" data-x="667" data-y="0" transform="translate(667 0)" d="M77.8 77.8A110 110 0 1 1 77.8 -77.8"/>
+      <path class="ar ink" data-l="3" data-turn="-1" data-x="921" data-y="0" transform="translate(921 0)" d="M77.8 77.8A110 110 0 1 1 77.8 -77.8"/>
+      <path class="ar c" data-l="6" data-x="1711" data-y="0" transform="translate(1711 0)" d="M0 -110A110 110 0 1 1 0 110A110 110 0 1 1 0 -110Z"/>
+      <path class="ar ink" data-l="0" data-x="110" data-y="-50" transform="translate(110 -50)" d="M-62 -60L0 -60A60 60 0 0 1 0 60L-62 60"/>
+      <path class="ar ink" data-l="5" data-x="1453" data-y="-55" transform="translate(1453 -55)" d="M-62 -55L0 -55A55 55 0 0 1 0 55L-62 55"/>
+      <path class="ar ink" data-l="5" data-x="1461" data-y="55" transform="translate(1461 55)" d="M-70 -55L0 -55A55 55 0 0 1 0 55L-70 55"/>
+      <path class="ar a" data-l="4" data-x="1175" data-y="0" transform="translate(1175 0)" d="M0 -110A110 110 0 1 1 0 110A110 110 0 1 1 0 -110Z"/>
+      <text x="-4" y="-192">Rocco</text>
+      <text x="2099" y="252" text-anchor="end">Casadei</text>
+    </svg>
+    </a>
   </header>
-  <p class="intro">
-    <span lang="it">Collezione di userscript per <a href="https://violentmonkey.github.io/" target="_blank" rel="noopener noreferrer">Violentmonkey</a>.</span>
-    <span lang="en">A collection of userscripts for <a href="https://violentmonkey.github.io/" target="_blank" rel="noopener noreferrer">Violentmonkey</a>.</span>
-  </p>
-  <div class="list" id="list"></div>
-  <div class="list" id="more" hidden></div>
-  <footer>
-    <div class="foot-ctls">
-      <button class="ctl lang" id="lang" type="button" aria-label="Mostra la pagina in inglese">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-        <span class="ctl-stack" id="lang-code"><span>EN</span><span>IT</span></span>
-      </button>
-      <button class="ctl theme" id="theme" type="button" aria-label="Passa al tema scuro">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>
-      </button>
-      <span class="mark" role="img" aria-label="Roccobot"><svg viewBox="10 8 160 145" aria-hidden="true"><path d="M103.08,73.5h57.41l-4.92-61.87H24.67v15.55h57.09c-.82,11.19-1.97,21.3-3.61,30.62H20.24l4.43,15.7h49.7c-2.46,8.39-5.41,15.55-9.02,21.3-10.01,15.86-26.9,29.69-50.85,41.35l10.99,13.37c26.25-13.68,44.95-29.69,55.94-48.19,3.28-5.6,6.07-12.28,8.69-20.05,12.14,29.23,33.79,51.92,65.12,68.24l10.83-13.37c-30.51-14.77-51.51-35.6-62.99-62.65ZM99.14,27.18h42.71l1.34,30.62h-47.67c1.48-9.02,2.62-19.28,3.61-30.62Z" fill="currentColor" fill-rule="evenodd"/></svg></span>
+  <section class="strip" aria-labelledby="t-list">
+    <div class="t hd c-coral">
+      <h1 id="t-list"><span lang="it">Userscript</span><span lang="en">Userscripts</span></h1>
+      <p class="intro">
+        <span lang="it">Collezione di userscript per <a class="lk" href="https://violentmonkey.github.io/" target="_blank" rel="noopener noreferrer">Violentmonkey</a>.</span>
+        <span lang="en">A collection of userscripts for <a class="lk" href="https://violentmonkey.github.io/" target="_blank" rel="noopener noreferrer">Violentmonkey</a>.</span>
+      </p>
     </div>
-  </footer>
-  <div class="dot-row"><button class="dot" id="dot" type="button" aria-label="Altri script" data-label-it="Altri script" data-label-en="More scripts" aria-controls="more" aria-expanded="false">•</button></div>
+    <ul class="list" id="list"></ul>
+  </section>
+  <section class="strip" id="more" aria-labelledby="t-more" hidden>
+    <div class="t hd c-deep"><h2 id="t-more"><span lang="it">Altri script</span><span lang="en">More scripts</span></h2></div>
+    <ul class="list" id="more-list"></ul>
+  </section>
 </main>
+<footer class="foot">
+  <button class="ctl lang" id="lang" type="button" aria-label="Mostra la pagina in inglese">
+    <span class="ctl-stack" id="lang-code"><span>EN</span><span>IT</span></span>
+  </button>
+  <button class="ctl theme" id="theme" type="button" aria-label="Passa al tema scuro">
+    <svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 1.5a7.5 7.5 0 0 1 0 15Z" fill="currentColor"/></svg>
+  </button>
+  <span class="mark" role="img" aria-label="Roccobot"><svg viewBox="10 8 160 145" aria-hidden="true"><path d="M103.08,73.5h57.41l-4.92-61.87H24.67v15.55h57.09c-.82,11.19-1.97,21.3-3.61,30.62H20.24l4.43,15.7h49.7c-2.46,8.39-5.41,15.55-9.02,21.3-10.01,15.86-26.9,29.69-50.85,41.35l10.99,13.37c26.25-13.68,44.95-29.69,55.94-48.19,3.28-5.6,6.07-12.28,8.69-20.05,12.14,29.23,33.79,51.92,65.12,68.24l10.83-13.37c-30.51-14.77-51.51-35.6-62.99-62.65ZM99.14,27.18h42.71l1.34,30.62h-47.67c1.48-9.02,2.62-19.28,3.61-30.62Z" fill="currentColor" fill-rule="evenodd"/></svg></span>
+  <button class="dot" id="dot" type="button" aria-label="Altri script" data-label-it="Altri script" data-label-en="More scripts" aria-controls="more" aria-expanded="false">•</button>
+</footer>
 <script>
   'use strict';
   // The one list of scripts: file name, title as in @name, where it works (IT/EN), what it does
   // (IT/EN), and its section of the README. A script marked `hidden` is not on the page until the
-  // dot under the footer is tapped, and goes away again with a second tap.
+  // dot of the footer is tapped, and goes away again with a second tap.
   const SCRIPTS = [
     { file: 'DIVRoccobot.user.js', name: 'Decent Image Viewer',
       site: { it: 'Qualsiasi immagine aperta nel browser', en: 'Any image opened in the browser' },
@@ -268,10 +303,11 @@
 
   // No paragraph line may end on a short word, nor leave a short word alone at the end:
   // short words are tied to the next one, and the last word to the one before, with a
-  // no-break space (U+00A0). Italian and English lists share one pass.
+  // no-break space (U+00A0). A hyphenated word stays whole (U+2060 after the hyphen).
+  // Italian and English lists share one pass.
   const CORTE = /(?<=^|\s)(a|an|the|of|to|in|on|or|and|by|its|at|for|it|is|no|you|il|lo|la|i|le|gli|di|da|su|e|o|un|una|per|con|del|della|dei|delle|al|alla|ai|alle|nel|nella|nei|nelle|sul|sulla|sui|sulle|ed|od|che|non|si|ci|vi|ne|mi|ti|ma|se|tra|fra)\s+/gi;
   function lega(t) {
-    return t.replace(CORTE, '$1\u00A0').replace(/\s+(\S+)$/, '\u00A0$1');
+    return t.replace(/(\w-)(?=\w)/g, '$1\u2060').replace(CORTE, '$1\u00A0').replace(/\s+(\S+)$/, '\u00A0$1');
   }
 
   // Tie short words inside every static bilingual span once, at load. The pass works on the
@@ -284,12 +320,16 @@
     }
   });
 
-  // One card per script, added to the given list
-  function addCard(list, s) {
-    const card = el('article', s.site.it.indexOf(',') === -1 ? 'card' : 'card sites');
-    const name = el('h2', 'name', s.name);
+  // The colours of the tiles, in order: no two neighbours are alike at any number of columns, the
+  // title tiles included (coral for the first strip, deep for the second)
+  const TINTS = ['deep', 'mint', 'blush'];
+  const MORE_TINTS = ['teal', 'coral', 'mint', 'blush', 'teal'];
+
+  // One tile per script, added to the given list; its heading follows the level of the strip's title
+  function addCard(list, s, tint, heading) {
+    const card = el('li', 't card c-' + tint);
+    const name = el(heading, 'name', s.name);
     const ver = el('span', 'ver');
-    name.appendChild(ver);
     const install = el('a', 'install');
     install.href = s.file;
     install.append(
@@ -300,19 +340,19 @@
     install.setAttribute('data-label-en', 'Install ' + s.name);
     install.setAttribute('aria-label',
       (document.documentElement.getAttribute('data-lang') === 'en' ? 'Install ' : 'Installa ') + s.name);
-    const more = el('p', 'more');
-    const link = el('a', '');
+    const acts = el('div', 'acts');
+    const link = el('a', 'lk details');
     link.href = 'https://github.com/Roccobot/userscripts#' + s.readme;
     link.append(
       Object.assign(el('span', '', 'Dettagli'), { lang: 'it' }),
       Object.assign(el('span', '', 'Details'), { lang: 'en' })
     );
-    more.appendChild(link);
+    acts.append(install, link, ver);
     card.append(
-      name, install,
+      name,
       bilingual('p', 'site', lega(s.site.it), lega(s.site.en)),
       bilingual('p', 'blurb', lega(s.blurb.it), lega(s.blurb.en)),
-      more
+      acts
     );
     list.appendChild(card);
     // the version comes from the script itself: one source, never stale. @version is in the
@@ -323,10 +363,12 @@
         const m = /@version\s+(\S+)/.exec(t);
         if (m) ver.textContent = 'v' + m[1];
       })
-      .catch(function () { /* the card works without the number */ });
+      .catch(function () { /* the tile works without the number */ });
   }
 
-  for (const s of SCRIPTS) if (!s.hidden) addCard(document.getElementById('list'), s);
+  SCRIPTS.filter(function (s) { return !s.hidden; }).forEach(function (s, i) {
+    addCard(document.getElementById('list'), s, TINTS[i % TINTS.length], 'h2');
+  });
 
   // Theme and language. Both follow the system (or the browser language) on open. The footer
   // buttons and the T / L keys flip them for this visit only: nothing is stored, so a reload
@@ -407,22 +449,112 @@
     setLang(browserIt ? 'it' : 'en');
   })();
 
-  // The dot under the footer is an on-off key for the hidden scripts. Nothing is stored: a reload
-  // brings the page back as everyone sees it. The cards are built the first time they are shown,
+  // The dot of the footer is an on-off key for the hidden scripts. Nothing is stored: a reload
+  // brings the page back as everyone sees it. The tiles are built the first time they are shown,
   // so their files are not even requested before.
   const dot = document.getElementById('dot');
   const more = document.getElementById('more');
+  const moreList = document.getElementById('more-list');
   dot.addEventListener('click', function () {
     const on = more.hidden;
-    if (on && !more.firstChild) for (const s of SCRIPTS) if (s.hidden) addCard(more, s);
+    if (on && !moreList.firstChild) {
+      SCRIPTS.filter(function (s) { return s.hidden; }).forEach(function (s, i) {
+        addCard(moreList, s, MORE_TINTS[i % MORE_TINTS.length], 'h3');
+      });
+    }
     more.hidden = !on;
     dot.setAttribute('aria-expanded', String(on));
-    // the new cards appear above the footer: bring them into view, and move the focus to the
+    // the new tiles appear above the footer: bring them into view, and move the focus to the
     // first new install button, or the next Tab would leave the page from the dot
     if (on) {
       more.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       more.querySelector('.install').focus({ preventScroll: true });
     }
+  });
+
+  // The name plays only while the pointer is in its band: the letters rise in a wave that starts
+  // from the one nearest to the pointer, the two C's turn once, and every piece moves away from the
+  // pointer. When the pointer leaves, everything goes back to its place and the drawing stops. A
+  // finger plays the wave once, and so does Tab on the name, which is a link. With the system's reduced motion the name stays still.
+  (() => {
+    const head = document.getElementById('head'), svg = head.querySelector('.logo');
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const parts = [...svg.querySelectorAll('path')].map(n => ({ n, x: +n.dataset.x, y: +n.dataset.y, l: +n.dataset.l, turn: +n.dataset.turn || 0, dx: 0, dy: 0 }));
+    // the curve of the presentation page: a slow start, a fast middle and a slow end
+    const ease = (() => {
+      const f = (t, a, b) => 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t;
+      return p => {
+        if (p <= 0) return 0;
+        if (p >= 1) return 1;
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 20; i++) { const t = (lo + hi) / 2; if (f(t, .78, .14) < p) lo = t; else hi = t; }
+        return f(lo, 0, 1);
+      };
+    })();
+    const RISE = 40, SPIN = 1300, REST = 5200;       // units of the drawing, then milliseconds
+    // a C that turns fills its whole circle: the letters after it leave the room that its opening
+    // saves at rest, half on each side of the word
+    const turning = parts.filter(p => p.turn);
+    const room = a => 142 * Math.cos(Math.max(0, 45 - Math.min(Math.abs(a), 360 - Math.abs(a))) * Math.PI / 180) - 100.41;
+    let raf = 0, over = false, amp = 0, start = 0, spin = 0, first = 0, last = 0, px = 1e6, py = 1e6, timer = 0;
+    const at = e => { const r = svg.getBoundingClientRect(), k = 2097 / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k - 254]; };
+    function frame(now) {
+      const dt = Math.min(50, now - last), t = (now - start) / 1000;
+      last = now;
+      amp += ((over ? 1 : 0) - amp) * (1 - Math.exp(-dt / 170));
+      if (over && now - spin > REST) spin = now;
+      const k = 1 - Math.exp(-dt / 125);
+      let busy = over || amp > .004 || now - spin < SPIN + 200, open = 0;
+      for (const c of turning) {
+        c.a = c.turn * 360 * ease((now - spin - (c.turn < 0 ? 200 : 0)) / SPIN);
+        open += c.room = room(c.a);
+      }
+      for (const p of parts) {
+        const w = (t * .55 - Math.abs(p.l - first) * .075 + .16) % 1.9;
+        const rise = w > 0 && w < 1 ? Math.sin(Math.PI * ease(w)) * RISE * amp : 0;
+        const vx = p.x - px, vy = p.y - py, d = Math.hypot(vx, vy) || 1, f = over ? Math.max(0, 1 - d / 230) ** 2 * 70 : 0;
+        p.dx += (vx / d * f - p.dx) * k;
+        p.dy += (vy / d * f - p.dy) * k;
+        if (Math.abs(p.dx) + Math.abs(p.dy) > .1) busy = true;
+        const x = turning.reduce((s, c) => p.l > c.l ? s + c.room : s, p.x + p.dx - open / 2);
+        p.n.setAttribute('transform', `translate(${x.toFixed(2)} ${(p.y + p.dy - rise).toFixed(2)})${p.a ? ` rotate(${p.a.toFixed(2)})` : ''}`);
+      }
+      if (busy) { raf = requestAnimationFrame(frame); return; }
+      raf = 0;
+      amp = 0;
+      for (const p of parts) { p.dx = p.dy = 0; p.n.setAttribute('transform', `translate(${p.x} ${p.y})`); }
+    }
+    function play(x) {
+      if (still.matches) return;
+      over = true;
+      if (raf) return;
+      first = parts.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a).l;
+      start = last = performance.now();
+      spin = start + 100;
+      raf = requestAnimationFrame(frame);
+    }
+    head.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') { [px, py] = at(e); play(px); } });
+    head.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') [px, py] = at(e); });
+    head.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') { over = false; px = py = 1e6; } });
+    head.addEventListener('click', e => {
+      if (e.pointerType !== 'touch') return;
+      play(at(e)[0]);
+      clearTimeout(timer);
+      timer = setTimeout(() => { over = false; }, 2200);
+    });
+    head.querySelector('.home').addEventListener('focus', e => {
+      if (!e.target.matches(':focus-visible')) return;
+      play(0);
+      clearTimeout(timer);
+      timer = setTimeout(() => { over = false; }, 2200);
+    });
+  })();
+  // A link clicked with the mouse or a finger drops the focus, so coming back from the new tab it
+  // does not keep the look of a link under the pointer (Safari with keyboard navigation on focuses
+  // links on click). Tab still gives it that look.
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a');
+    if (a && e.detail > 0) a.blur();
   });
 </script>
 </body>

@@ -7,12 +7,14 @@
 // after the first paint.
 // 1. The page asks not to be indexed (choice Motori-01).
 // 2. The versions are read from the head of each script (a Range request), not the whole file.
-// 3. With every card shown, at 390 and 1,440 px, in both languages: no line of a site, a blurb
+// 3. With every tile shown, at 390, 800, 1,200 and 1,440 px, in both languages: no line of a site, a blurb
 //    or the intro starts or ends with one word alone (Roccobot.md, 'Caratteri').
 // 4. The 'Details' link answers 20 px above and below its centre (a 44 px touch area).
-// 5. Enter on the dot moves the focus to the first install button of the new cards.
+// 5. Enter on the dot moves the focus to the first install button of the new tiles.
 // 6. The swap from the fallback to Archivo moves nothing: the layout shift after the page is
 //    built stays under 0.01 (it measured 0.096 at 390 px).
+// 7. At the same widths the mosaic has no holes, no two tiles that touch share a colour, and
+//    nothing overflows sideways.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -74,12 +76,28 @@ const RIGHE = () => {
   return out;
 };
 
+// The tiles: their total area against that of the mosaic, and the colour of the ones that touch.
+const MOSAICO = () => {
+  const t = [...document.querySelectorAll('.t')].filter((n) => n.offsetParent)
+    .map((n) => { const r = n.getBoundingClientRect(); return { r, c: getComputedStyle(n).backgroundColor, n: n.querySelector('h1, h2, h3').textContent }; });
+  const m = document.querySelector('main').getBoundingClientRect();
+  const alto = m.height - document.getElementById('head').getBoundingClientRect().height;
+  const buco = Math.round(m.width * alto - t.reduce((s, x) => s + x.r.width * x.r.height, 0));
+  const uguali = [];
+  t.forEach((a, i) => t.slice(i + 1).forEach((b) => {
+    const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+    const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+    if (a.c === b.c && ((w > 2 && h > -2) || (h > 2 && w > -2))) uguali.push(a.n + ' / ' + b.n);
+  }));
+  return { buco, uguali, sporge: document.documentElement.scrollWidth - innerWidth };
+};
+
 (async () => {
   const b = await chromium.launch(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {});
   const esiti = [];
   let font = true;
 
-  for (const largo of [390, 1440]) {
+  for (const largo of [390, 800, 1200, 1440]) {
     for (const lingua of ['it-IT', 'en-US']) {
       const range = [];
       const { ctx, p } = await apri(b, largo, lingua, range);
@@ -95,12 +113,12 @@ const RIGHE = () => {
       await p.waitForTimeout(400);
       if (largo === 390 && lingua === 'it-IT') {
         const fuoco = await p.evaluate(() => document.activeElement === document.querySelector('#more .install'));
-        esiti.push([fuoco, 'fuoco sul primo Installa delle schede nuove: ' + fuoco]);
+        esiti.push([fuoco, 'fuoco sul primo Installa delle tessere nuove: ' + fuoco]);
         const dettagli = await p.evaluate(() => {
-          const a = document.querySelector('#list .more a');
+          const a = document.querySelector('#list .details');
           a.scrollIntoView({ block: 'center' });
           const r = a.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-          return [-20, 20].map((d) => { const el = document.elementFromPoint(x, y + d); return !!el && !!el.closest('.more a'); });
+          return [-20, 20].map((d) => { const el = document.elementFromPoint(x, y + d); return !!el && !!el.closest('.details'); });
         });
         esiti.push([dettagli.every(Boolean), 'Dettagli risponde a 20 px sopra e sotto il centro: ' + JSON.stringify(dettagli)]);
         await p.waitForTimeout(500);
@@ -111,6 +129,8 @@ const RIGHE = () => {
       const sole = (await p.evaluate(RIGHE)).filter((righe) => righe.length > 1 &&
         [righe[0], righe[righe.length - 1]].some((r) => r.length === 1 || r.join(' ').length < 10));
       esiti.push([!sole.length, largo + ' px, ' + lingua + ', nessuna parola sola a capo: ' + (sole.length ? JSON.stringify(sole) : 'nessuna')]);
+      const m = await p.evaluate(MOSAICO);
+      esiti.push([Math.abs(m.buco) < 50 && !m.uguali.length && m.sporge <= 0, largo + ' px, ' + lingua + ', mosaico: ' + JSON.stringify(m)]);
       await ctx.close();
     }
   }
