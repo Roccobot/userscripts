@@ -292,7 +292,7 @@ const TIMEOUT_MS = 60000;  // timeout per singola immagine
 
 **File:** `NSFR.user.js` · **Titolo (`@name`):** `NSFR`
 
-Reddit e X dal browser del telefono, senza le app. La R sta per Roccobot.
+**Not Safe From Roccobot**: Reddit e X dal browser del telefono, senza le app.
 
 ### X
 
