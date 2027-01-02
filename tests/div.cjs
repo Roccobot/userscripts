@@ -21,6 +21,8 @@
 //    the checkbox or to a label of it, and a click there toggles it. The point is read with
 //    elementFromPoint and clicked with the mouse: a tap would go through Chromium's touch
 //    adjustment, which moves it to the nearest control and hides the size of the target.
+// 5. The pill gives the aspect ratio after the pixel size only when it is a familiar one, on PNG
+//    and SVG, and drops it first where the view is too narrow for the whole pill.
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -185,6 +187,43 @@ const larghezza = (p) => p.evaluate(() => Math.round(document.querySelector('#dv
     esiti.push([esito.every(Boolean), 'telefono, casella ' + c.id + ' (' + c.lato + ' px) commutata a 20 px dal centro: ' + JSON.stringify(esito)]);
   }
   if (!caselle.length) esiti.push([false, 'telefono: nessuna casella nel pannello']);
+  await ctx.close();
+
+  // 5. Aspect ratio in the pill
+  ctx = await b.newContext({ viewport: { width: 1000, height: 800 }, locale: 'en-US' });
+  const fabbrica = await ctx.newPage();
+  const punto = (w, h) => fabbrica.evaluate(([w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').fillRect(0, 0, w, h); return c.toDataURL('image/png').split(',')[1]; }, [w, h]);
+  const fatti = {};
+  await ctx.route('https://example.com/**', (r) => {
+    const [, w, h, tipo] = r.request().url().match(/(\d+)x(\d+)\.(\w+)$/);
+    if (tipo === 'svg') return r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><rect width="9" height="9"/></svg>' });
+    return r.fulfill({ contentType: 'image/png', body: fatti[w + 'x' + h] });
+  });
+  const pillola = (q) => q.evaluate(() => { const b = document.getElementById('dv-info'), r = b.querySelector('.ii-ratio');
+    return { testo: b.querySelector('.ii-dim').textContent, visibile: !!r && getComputedStyle(r).display !== 'none', destra: Math.ceil(b.getBoundingClientRect().right) }; });
+  for (const [file, atteso] of [['600x400.png', '600×400 (3:2)'], ['400x600.png', '400×600 (2:3)'], ['1366x768.png', '1366×768 (16:9)'],
+    ['1920x1088.png', '1920×1088 (16:9)'], ['1170x2532.png', '1170×2532 (6:13)'], ['500x500.png', '500×500 (1:1)'], ['640x360.svg', '640×360 (16:9)'],
+    ['1700x1100.png', '1700×1100'], ['2480x3508.png', '2480×3508'], ['1998x1080.png', '1998×1080']]) {
+    const [w, h] = file.split('.')[0].split('x');
+    fatti[w + 'x' + h] = Buffer.from(await punto(+w, +h), 'base64');
+    const q = await ctx.newPage();
+    await q.goto('https://example.com/' + file, { waitUntil: 'load' });
+    await q.evaluate(SHIM);
+    await q.evaluate(script);
+    await q.waitForFunction(() => document.querySelector('#dv-info .ii-dim') && document.querySelector('#dv-info .ii-dim').textContent);
+    const r = await pillola(q);
+    esiti.push([r.testo === atteso && r.visibile === atteso.includes('('), 'pillola di ' + file + ': ' + r.testo]);
+    if (file === '1366x768.png') {
+      await q.setViewportSize({ width: 260, height: 600 });
+      await q.waitForTimeout(150);
+      const stretta = await pillola(q);
+      await q.setViewportSize({ width: 1000, height: 800 });
+      await q.waitForTimeout(150);
+      const larga = await pillola(q);
+      esiti.push([!stretta.visibile && stretta.destra <= 260 && larga.visibile, 'vista stretta: proporzione tolta, poi di nuovo presente: ' + JSON.stringify([stretta, larga])]);
+    }
+    await q.close();
+  }
   await ctx.close();
 
   await b.close();

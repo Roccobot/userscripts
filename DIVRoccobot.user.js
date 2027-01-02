@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name            Decent Image Viewer
+// @name            DIV - Decent Image Viewer
 // @namespace       https://roccobot.github.io/
-// @version         3.2.7
-// @description     Decent image viewer for the browser's own image pages, for local files (file:///) and for SVG. Checkerboard background; one-line info panel with format, weight, pixel size and zoom; the image fits the view but never grows past its real size (1:1 with physical pixels), and a click toggles fit and 1:1. Zoom acts on the image only, never on the page: the bare wheel steps through round values and snaps at 100%, from 2% to 4000%; ctrl+wheel and pinch work too; dragging pans, with an overview navigator. Right-click opens its own menu (copy image, copy URL, image search, download, fit, 100/200/400%), and shift+right-click keeps the browser's. 'Image search' hands the image to a reverse image search engine, chosen in the options among Google Lens, Yandex, Bing and TinEye; on a local file, where no engine can reach the image, it copies the picture and opens the engine so it can be pasted. SVG stays vector and exports either as PNG at a chosen DPI or as an SVG stripped of metadata. Keys: A fill-view mode, I wheel direction, N navigator. The Options entry in the manager's menu opens a settings page: interface language (Italian, English or automatic), theme, gestures and export defaults, all kept across script updates.
+// @version         3.3.0
+// @description     Decent image viewer for the browser's own image pages, for local files (file:///) and for SVG. Checkerboard background; one-line info panel with format, weight, pixel size (with the aspect ratio when it is a familiar one, such as 3:2) and zoom; the image fits the view but never grows past its real size (1:1 with physical pixels), and a click toggles fit and 1:1. Zoom acts on the image only, never on the page: the bare wheel steps through round values and snaps at 100%, from 2% to 4000%; ctrl+wheel and pinch work too; dragging pans, with an overview navigator. Right-click opens its own menu (copy image, copy URL, image search, download, fit, 100/200/400%), and shift+right-click keeps the browser's. 'Image search' hands the image to a reverse image search engine, chosen in the options among Google Lens, Yandex, Bing and TinEye; on a local file, where no engine can reach the image, it copies the picture and opens the engine so it can be pasted. SVG stays vector and exports either as PNG at a chosen DPI or as an SVG stripped of metadata. Keys: A fill-view mode, I wheel direction, N navigator. The Options entry in the manager's menu opens a settings page: interface language (Italian, English or automatic), theme, gestures and export defaults, all kept across script updates.
 // @author          Rocco Casadei, a.k.a. Roccobot
 // @icon            https://roccobot.github.io/userscripts/Roccobot.png
 // @match           http://*/*
@@ -146,7 +146,7 @@
       errBig: 'The image is too large for the browser.',
       errExtern: 'Cannot convert to PNG: external resources are missing.',
       errPng: 'PNG conversion failed.',
-      oTitle: 'Decent Image Viewer',
+      oTitle: 'DIV - Decent Image Viewer',
       oSubtitle: 'Changes apply in real time.',
       oGrpGeneral: 'General',
       oGrpZoom: 'Scrolling, gestures and shortcuts',
@@ -247,7 +247,7 @@
       errBig: 'L\'immagine è troppo grande per il browser.',
       errExtern: 'Impossibile convertire in PNG: mancano delle risorse esterne.',
       errPng: 'Conversione in PNG non riuscita.',
-      oTitle: 'Decent Image Viewer',
+      oTitle: 'DIV - Decent Image Viewer',
       oSubtitle: 'Vedrai le modifiche in tempo reale.',
       oGrpGeneral: 'Generale',
       oGrpZoom: 'Scorrimento, gesti e scorciatoie',
@@ -666,13 +666,37 @@
   // NB: niente innerHTML. In un documento XML (SVG) il frammento verrebbe
   // analizzato dal parser XML e i figli finirebbero senza namespace, quindi
   // invisibili: gli elementi si creano uno per uno con creaEl().
-  const imageInfo = { ext: '', size: null, dimensions: '' };
+  const imageInfo = { ext: '', size: null, dimensions: '', ratio: '' };
   function formatBytes(bytes, dec) {
     if (!bytes) return null;
     const k = 1024, d = dec < 0 ? 0 : (dec || 2);
     const u = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return { n: parseFloat((bytes / Math.pow(k, i)).toFixed(d)), u: u[i] };
+  }
+  // The aspect ratio as A:B, width first, only when it is a familiar one: '' for the others. Same
+  // ratios and same tolerance as Nami for macOS (ImageFacts.swift): a size misses its ratio by a
+  // few sensor pixels, by the rounding of a resize, or because a codec wants multiples of 8 or
+  // 16. 0.75% covers them (1920x1088, 0.74%) and stays under the 1.0% between 7:5 and an A4 page.
+  const FAMILIAR_RATIOS = [[1, 1], [6, 5], [5, 4], [4, 3], [7, 5], [3, 2], [8, 5], [5, 3], [16, 9], [2, 1],
+    [13, 6], [20, 9], [7, 3], [5, 2], [3, 1], [32, 9], [4, 1]];
+  const RATIO_TOLERANCE = 0.0075;
+  function familiarRatio(w, h) {
+    if (!(w > 0 && h > 0)) return '';
+    const ratio = Math.max(w, h) / Math.min(w, h);
+    const near = FAMILIAR_RATIOS.find(function (r) {
+      return Math.abs(ratio * r[1] / r[0] - 1) <= RATIO_TOLERANCE;
+    });
+    if (!near) return '';
+    return w >= h ? near[0] + ':' + near[1] : near[1] + ':' + near[0];
+  }
+  // On a narrow view the ratio is the first thing to go: the rest of the pill stays on screen.
+  function fitRatio() {
+    const b = boxEl(), r = b.querySelector('.ii-ratio');
+    if (!r) return;
+    r.style.display = '';
+    const box = b.getBoundingClientRect();
+    if (box.right + box.left > document.documentElement.clientWidth) r.style.display = 'none';
   }
   // Riquadro unico (pill). Struttura fissa a span, riempiti separatamente:
   // ext + peso + dimensioni da updateInfo, zoom da aggiornaZoom (senza collisioni).
@@ -706,7 +730,15 @@
     } else {
       sz.style.display = 'none';   // niente peso: niente doppio gap
     }
-    b.querySelector('.ii-dim').textContent = imageInfo.dimensions || '';
+    const dim = b.querySelector('.ii-dim');
+    dim.textContent = imageInfo.dimensions || '';
+    if (imageInfo.ratio) {
+      const r = makeEl('span');
+      r.setAttribute('class', 'ii-ratio');
+      r.textContent = ' (' + imageInfo.ratio + ')';
+      dim.appendChild(r);
+    }
+    fitRatio();
   }
   let ext = document.contentType.split('/')[1] || '';
   if (ext === 'x-icon' || ext === 'vnd.microsoft.icon') ext = 'ico';
@@ -817,7 +849,7 @@
     function updateZoom() {
       const pct = Math.round(scale / realScale * 100) + '%';
       const z = boxEl().querySelector('.ii-zoom');
-      if (z && z.textContent !== pct) z.textContent = pct;
+      if (z && z.textContent !== pct) { z.textContent = pct; fitRatio(); }
     }
 
     // Applica una scala già decisa, mantenendo fermo il punto (fx,fy) sotto il cursore/pinch.
@@ -1403,10 +1435,12 @@
       // chiesto. Se invece si stava già riempiendo la vista, il riempimento si conserva.
       if (isFit) goFit(fitIsEnlarged());
       else { scale = clamp(scale); isFit = scaleIsFitted(); apply(); }
+      fitRatio();
     });
 
     // ── Info: dimensioni reali + peso del file ────────────────────────────
     imageInfo.dimensions = natW + '×' + natH;
+    imageInfo.ratio = familiarRatio(natW, natH);
     updateInfo();
     // I byte scaricati qui servono già al peso; si TENGONO da parte (senza
     // decodificarli) perché il pannello di scaricamento possa offrire il file

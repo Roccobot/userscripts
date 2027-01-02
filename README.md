@@ -288,11 +288,11 @@ const TIMEOUT_MS = 60000;  // timeout per singola immagine
 > versione **non** si aggiorna da sola: installa `FapopediaRoccobot.user.js` dal
 > nuovo indirizzo e disinstalla la vecchia dal pannello di controllo di Violentmonkey.
 
-## NSFR
+## NSFR - Not Safe From Roccobot
 
-**File:** `NSFR.user.js` · **Titolo (`@name`):** `NSFR`
+**File:** `NSFR.user.js` · **Titolo (`@name`):** `NSFR - Not Safe From Roccobot`
 
-**Not Safe From Roccobot**: Reddit e X dal browser del telefono, senza le app.
+Reddit e X dal browser del telefono, senza le app.
 
 ### X
 
@@ -490,14 +490,20 @@ dello script: `RE_INVITO_VIDEO`, `RE_TASTO_AI` e `SEL_POPUP_GOOGLE`.
 > (URL video / cosa mostra la console) e affino. Solo MP4 diretto per ora; l'HLS
 > a segmenti si può aggiungere se serve.
 
-## Decent Image Viewer
+## DIV - Decent Image Viewer
 
-**File:** `DIVRoccobot.user.js` · **Titolo (`@name`):** `Decent Image Viewer`
+**File:** `DIVRoccobot.user.js` · **Titolo (`@name`):** `DIV - Decent Image Viewer`
 
 Migliora le **pagine-immagine del browser** (quando apri direttamente un file immagine,
 `content-type` `image/*`): sfondo a **scacchi**, un overlay con **formato / dimensioni /
 peso**, e soprattutto un comportamento di visualizzazione controllato:
 
+- **La proporzione nella pillola.** Accanto alle dimensioni compare il rapporto fra larghezza
+  e altezza, come `6000×4000 (3:2)`, solo quando è una frazione nota: 1:1, 6:5, 5:4, 4:3, 7:5,
+  3:2, 8:5, 5:3, 16:9, 2:1, 13:6, 20:9, 7:3, 5:2, 3:1, 32:9, 4:1, e le stesse in verticale
+  (`2:3`, `9:16`). L'elenco è quello di Nami per macOS, con la stessa tolleranza dello 0,75%:
+  1366×768 è 16:9, un foglio A4 non ha scritta. Se la pillola non entra nella vista, la
+  proporzione è la prima a sparire.
 - **Adattamento alla vista, mai oltre il reale.** L'immagine è sempre adattata allo
   spazio della scheda (`contain`), ma **non supera mai la dimensione reale**, dove
   "reale" significa **1:1 con i pixel fisici** (DPR ignorato: su schermi HiDPI la
@@ -890,11 +896,10 @@ Nessun tasto scatta mentre si scrive in un campo.
 > non essere leggibile in locale su alcuni browser: in tal caso non compare, il
 > resto (sfondo, dimensioni, zoom) funziona comunque.
 
-> **Aggiorni da una versione precedente?** Il file è stato rinominato da
-> `DecentImageViewer.user.js` a `DIVRoccobot.user.js` (il titolo `@name` resta
-> `Decent Image Viewer`). Dato che l'URL è cambiato, la vecchia versione **non** si
-> aggiorna da sola: installa `DIVRoccobot.user.js` dal nuovo indirizzo e disinstalla
-> la vecchia dal pannello di controllo di Violentmonkey.
+> **Hai già lo script con il nome `Decent Image Viewer`?** Aggiornalo dal pannello di
+> controllo di Violentmonkey, con **Controlla aggiornamenti**: il nome cambia e le impostazioni
+> restano. Installandolo di nuovo dall'indirizzo, Violentmonkey lo prende per uno script diverso
+> e lascia anche il vecchio, perché riconosce un'installazione da nome e `@namespace`.
 
 > **Nota:** override del visualizzatore-immagine nativo del browser. Su alcuni browser
 > lo zoom-clic nativo è a livello di motore e non del tutto sopprimibile via JS: lo

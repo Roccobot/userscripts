@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         NSFR
+// @name         NSFR - Not Safe From Roccobot
 // @namespace    https://roccobot.github.io/
-// @version      1.0.1
-// @description  Not Safe From Roccobot: Reddit and X on the mobile web without their apps. Both: the panels and buttons that send you to the app go, and the 18+ veils open with the site's own web button, for an account that is allowed to see them: the content is the one already in the page, nothing is fetched from elsewhere, and an age check is never touched. X: a tap on a post, a photo or a tab opens it on the web instead of the app, and what needs an account (like, follow, reply) goes to X's web login. Reddit: on a post page a button saves the GIF or the video in the format the page really plays.
+// @version      1.0.2
+// @description  Reddit and X on the mobile web without their apps. Both: the panels and buttons that send you to the app go, and the 18+ veils open with the site's own web button, for an account that is allowed to see them: the content is the one already in the page, nothing is fetched from elsewhere, and an age check is never touched. X: a tap on a post, a photo or a tab opens it on the web instead of the app, and what needs an account (like, follow, reply) goes to X's web login. Reddit: on a post page a button saves the GIF or the video in the format the page really plays.
 // @author       Rocco Casadei, a.k.a. Roccobot
 // @icon         https://roccobot.github.io/userscripts/Roccobot.png
 // @match        https://www.reddit.com/*
