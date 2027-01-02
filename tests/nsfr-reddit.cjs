@@ -1,6 +1,6 @@
-// Reddit Roccobot: the app panels go, the 18+ veil opens, and each kind of post saves its real
+// NSFR on Reddit: the app panels go, the 18+ veil opens, and each kind of post saves its real
 // file, inside a tap, with the button clear of what the site pins to the bottom.
-// Run from the repo root: node tests/reddit.cjs [path to a copy of the script]
+// Run from the repo root: node tests/nsfr-reddit.cjs [path to a copy of the script]
 // Author: Rocco Casadei, a.k.a. Roccobot
 // Each case is a page built like the real ones (measured on 2026-11-29), served at Reddit's real
 // address, with the real userscript injected at document-start. GM_xmlhttpRequest is stubbed: it
@@ -16,7 +16,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const script = fs.readFileSync(process.argv[2] || path.join(__dirname, '..', 'RedditRoccobot.user.js'), 'utf8');
+const script = fs.readFileSync(process.argv[2] || path.join(__dirname, '..', 'NSFR.user.js'), 'utf8');
 
 const SHIM = (risposte) => `
 window.GM_registerMenuCommand = function () {};

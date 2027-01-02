@@ -81,7 +81,7 @@ const CASI = [
   },
   {
     // The app panel over an 18+ post goes away; Reddit's own veil and its content stay.
-    nome: 'Reddit', file: 'RedditRoccobot.user.js', url: 'https://www.reddit.com/r/prova/comments/abc/prova/',
+    nome: 'Reddit', file: 'NSFR.user.js', url: 'https://www.reddit.com/r/prova/comments/abc/prova/',
     pagina: '<!doctype html><html><head><title>Prova</title></head><body><main>' +
       '<xpromo-nsfw-blocking-container><shreddit-blurred-container blurred reason="nsfw"><div slot="revealed">post</div>' +
       '</shreddit-blurred-container><a slot="view-in-app-button" href="https://reddit.app.link/">View in app</a>' +

@@ -16,7 +16,7 @@ ospitati su GitHub Pages, si installano (e si aggiornano) direttamente dal loro 
 > **Sul telefono.** Gli script funzionano anche su Android, con
 > [Violentmonkey](https://violentmonkey.github.io/) nei browser basati su Chromium che
 > installano le estensioni di Chrome. Quando il puntatore principale è un dito
-> (`pointer: coarse`), le pillole di scaricamento (PH, ENF, Fapopedia, NSFWA, Reddit) passano
+> (`pointer: coarse`), le pillole di scaricamento (PH, ENF, Fapopedia, NSFWA, NSFR) passano
 > **in basso a sinistra** e ogni comando è alto almeno 44 px; in DIV il menu
 > dell'immagine si apre con la pressione lunga, e il pannello delle opzioni mette i campi
 > sotto il testo.
@@ -288,11 +288,29 @@ const TIMEOUT_MS = 60000;  // timeout per singola immagine
 > versione **non** si aggiorna da sola: installa `FapopediaRoccobot.user.js` dal
 > nuovo indirizzo e disinstalla la vecchia dal pannello di controllo di Violentmonkey.
 
-## Reddit Roccobot
+## NSFR
 
-**File:** `RedditRoccobot.user.js` · **Titolo (`@name`):** `Reddit Roccobot`
+**File:** `NSFR.user.js` · **Titolo (`@name`):** `NSFR`
 
-Reddit dal browser del telefono, senza l'app. Fa due cose.
+Reddit e X dal browser del telefono, senza le app. La R sta per Roccobot.
+
+### X
+
+Senza accesso, dal telefono X manda all'app quasi ogni tocco, e dopo l'accesso copre i contenuti
+sensibili con un avviso. Lo script:
+
+- nasconde le finestre 'Ottieni l'esperienza completa tramite app' e 'Consulta il post nell'app' e
+  i pulsanti `Apri l'app`;
+- apre sul Web i post, le foto e le schede dei profili, e manda all'accesso dal Web quello che lo
+  richiede (`Mi piace`, `Segui`, risposte, repost, segnalibri);
+- preme il pulsante `Mostra` di X sui contenuti sensibili già presenti nella pagina, e quello
+  dell'avviso sui profili sensibili. Il pulsante `Nascondi` di X continua a funzionare.
+
+> ⚠️ **Che cosa non fa.** Non salta la verifica dell'età: X la fa solo nella sua app, e finché non
+> riconosce l'account come maggiorenne non mostra quei contenuti. Senza accesso non li manda
+> proprio. Il salvataggio di GIF e video c'è solo su Reddit.
+
+### Reddit
 
 **I pannelli dell'app e il velo 18+.** Sui post per adulti Reddit mette due pannelli che
 rimandano all'app: **'Contenuto per adulti'** col tasto **'VISUALIZZA NELL'APP'** sopra il post, e,
@@ -330,7 +348,7 @@ gallerie non hanno il pulsante, e nemmeno il feed: si apre il post.
 ### Installazione
 
 1. Installare Violentmonkey nel browser, sul computer o sul telefono (se non c'è già).
-2. Aprire: <https://roccobot.github.io/userscripts/RedditRoccobot.user.js>
+2. Aprire: <https://roccobot.github.io/userscripts/NSFR.user.js>
 3. Premere **Installa**. Lo script scarica i file con `GM_xmlhttpRequest` da `i.redd.it`,
    `v.redd.it`, `packaged-media.redd.it`, `api.redgifs.com`, `media.redgifs.com` e
    `i.imgur.com`.

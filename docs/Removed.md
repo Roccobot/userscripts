@@ -8,6 +8,14 @@
 > `rules/Roccobot.md` di `Roccobot/tools`, § '🗄️ Le cose tolte vivono in Removed.md').
 > Le voci vanno dalla più recente alla più vecchia.
 
+## 🧡 `RedditRoccobot.user.js`
+
+- **Che cosa faceva**: la parte per Reddit di `NSFR.user.js`, come script a sé (`Reddit Roccobot`).
+- **Tolto il** 2027-01-02, quando Reddit e X sono stati uniti in NSFR: il codice per Reddit è
+  lo stesso. Chi aveva lo script vecchio lo toglie a mano da Violentmonkey, perché il suo
+  indirizzo non si aggiorna più.
+- **Si recupera da** `git show 2448389:RedditRoccobot.user.js`.
+
 ## 🎞️ javguru.fit e il ponte coi frame
 
 - **Che cosa faceva**: `ENFRoccobot.user.js` copriva anche javguru.fit, dove il video è in un

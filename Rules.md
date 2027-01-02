@@ -36,7 +36,7 @@ In OAM: [`regole-di-progetto/userscripts/rules.md`](https://one-ai-memory.roccob
 
 In OAM: [`regole-di-progetto/userscripts/rules.md`](https://one-ai-memory.roccobot-b90.workers.dev/memory/regole-di-progetto/userscripts/rules.md).
 
-## 🧡 Reddit Roccobot: niente pannelli dell'app, il velo 18+ aperto col tasto di Reddit
+## 🧡 NSFR: Reddit e X senza app, il velo 18+ aperto col tasto del sito
 
 In OAM: [`regole-di-progetto/userscripts/rules.md`](https://one-ai-memory.roccobot-b90.workers.dev/memory/regole-di-progetto/userscripts/rules.md).
 

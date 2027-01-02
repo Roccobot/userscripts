@@ -1,12 +1,16 @@
 // ==UserScript==
-// @name         Reddit Roccobot
+// @name         NSFR
 // @namespace    https://roccobot.github.io/
-// @version      1.1.1
-// @description  Reddit on the mobile web without the app. On 18+ posts it takes away the panels that send you to the app ('View in app', 'Download the Reddit app to continue') and opens the 18+ veil with Reddit's own web button, for an account that has 18+ content on: the content is the one already in the page, nothing is fetched from elsewhere. On a post page a button saves the GIF or the video in the format the page really plays: a Reddit, RedGIFs or Imgur 'GIF' as its MP4 (a Reddit GIF as GIF only when the page has no MP4), a Reddit video as Reddit's ready MP4 with the sound in it, or without sound when Reddit has no ready file.
+// @version      1.0.0
+// @description  Reddit and X on the mobile web without their apps. Both: the panels and buttons that send you to the app go, and the 18+ veils open with the site's own web button, for an account that is allowed to see them: the content is the one already in the page, nothing is fetched from elsewhere, and an age check is never touched. X: a tap on a post, a photo or a tab opens it on the web instead of the app, and what needs an account (like, follow, reply) goes to X's web login. Reddit: on a post page a button saves the GIF or the video in the format the page really plays.
 // @author       Rocco Casadei, a.k.a. Roccobot
 // @icon         https://roccobot.github.io/userscripts/Roccobot.png
 // @match        https://www.reddit.com/*
 // @match        https://reddit.com/*
+// @match        https://x.com/*
+// @match        https://www.x.com/*
+// @match        https://m.x.com/*
+// @match        https://mobile.x.com/*
 // @run-at       document-start
 // @noframes
 // @grant        GM_xmlhttpRequest
@@ -19,14 +23,15 @@
 // @connect      api.redgifs.com
 // @connect      media.redgifs.com
 // @connect      i.imgur.com
-// @updateURL    https://roccobot.github.io/userscripts/RedditRoccobot.user.js
-// @downloadURL  https://roccobot.github.io/userscripts/RedditRoccobot.user.js
+// @updateURL    https://roccobot.github.io/userscripts/NSFR.user.js
+// @downloadURL  https://roccobot.github.io/userscripts/NSFR.user.js
 // ==/UserScript==
 
 (function () {
   'use strict';
 
   const TIMEOUT_MS = 120000;
+  const SU_X = /(^|\.)x\.com$/.test(location.hostname);
 
   // ── Start-up guard: <html> may not exist yet ──
   // At document-start the manager may run the script before <html> is created, so observing
@@ -40,7 +45,7 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  //  1. The app panels, and the 18+ veil
+  //  1. Reddit: the app panels, and the 18+ veil
   // ═══════════════════════════════════════════════════════════════════════
   // Reddit's mobile web puts two app panels over 18+ posts ('xpromo' is Reddit's name for its
   // app promotions), measured on 2026-11-29 and 2026-11-30:
@@ -99,7 +104,7 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  //  2. What the post holds, and where its real file is
+  //  2. Reddit: what the post holds, and where its real file is
   // ═══════════════════════════════════════════════════════════════════════
   // The post of a post page is the <shreddit-post> whose permalink is the page's path. Its
   // attributes say the type and the linked file (content-href), measured on 2026-11-29:
@@ -193,7 +198,7 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  //  3. Downloads
+  //  3. Reddit: downloads
   // ═══════════════════════════════════════════════════════════════════════
   function richiesta(url, opzioni) {
     return new Promise(function (resolve, reject) {
@@ -266,7 +271,7 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  //  4. The button
+  //  4. Reddit: the button
   // ═══════════════════════════════════════════════════════════════════════
   let inCorso = false;
   let mediaCorrente = null;
@@ -299,7 +304,7 @@
     if (salvaInAttesa) { salvaInAttesa(); return; }
     if (inCorso) return;
     const media = mediaDelPost(postDellaPagina());
-    if (!media) { alert('Reddit Roccobot: this post has no GIF or video to save.'); return; }
+    if (!media) { alert('NSFR: this post has no GIF or video to save.'); return; }
     inCorso = true;
     try {
       if (btn) btn.textContent = '⬇️ ...';
@@ -316,7 +321,7 @@
       if (!btn) salvaInAttesa(); // no button to tap: try at once (menu command)
     } catch (e) {
       if (btn) btn.textContent = '⚠️ Error';
-      alert('Reddit Roccobot: download error.\n' + (e && e.message ? e.message : e));
+      alert('NSFR: download error.\n' + (e && e.message ? e.message : e));
       setTimeout(function () { if (!inCorso && !salvaInAttesa && mediaCorrente && btn) btn.textContent = testoDi(mediaCorrente); }, 4000);
     } finally {
       inCorso = false;
@@ -417,6 +422,140 @@
     window.addEventListener('popstate', programma);
     window.addEventListener('load', programma);
   }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  //  5. X: the app panels, the links to the app, and the 18+ veil
+  // ═══════════════════════════════════════════════════════════════════════
+  // On a phone without a login, X's web page sends nearly everything to the app: a window over
+  // profiles and posts, 'Open app' buttons, and the links of posts, photos, tabs, likes and
+  // follows. All of them are addresses with launch_app_store=true, whose ct names the action.
+  // - Windows and buttons are hidden with CSS. They are not removed: React owns those nodes, and
+  //   the window left open also keeps X from drawing the second one, which has no close button.
+  // - A tap on any other of those links opens the same address on the web, or X's web login for
+  //   an action that needs an account.
+  // - A tap on the text of a post touches no link: X's code changes the page by itself. The
+  //   script stops that change of page (Navigation API) and opens the web address; where the
+  //   browser has no such API, the tap itself is read, with the rule X uses for it.
+  // ⚠️ The age check (/i/age_verification) uses the same kind of address and is left alone: X
+  // runs it in its app only, and the script never skips it nor pretends that it was passed.
+  const APP = 'a[href*="launch_app_store=true"]:not([href*="age_verification"])';
+  const CSS_X =
+    '[role="dialog"]:has(' + APP + '[data-slot="xds-button"]),' +
+    APP + '[data-slot="xds-button"],' +
+    'a[data-slot="xds-button"][href*="play.google.com/store/apps/details?id=com.twitter.android"],' +
+    'a[href*="utm_medium%3Dx-lite-download"]' +
+    '{display:none!important}';
+  const SERVE_ACCESSO = /^engagement_(?:follow|like|reply|retweet|bookmark|post)$/;
+
+  // The web address of a link to the app, or null when the link is not one (or is the age check).
+  function indirizzoWeb(href) {
+    let u;
+    try { u = new URL(href, location.href); } catch (e) { return null; }
+    if (!/(^|\.)x\.com$/.test(u.hostname) || u.searchParams.get('launch_app_store') !== 'true') return null;
+    if (/age_verification/.test(u.href)) return null;
+    const azione = u.searchParams.get('ct') || '';
+    u.searchParams.delete('launch_app_store');
+    u.searchParams.delete('ct');
+    const percorso = u.pathname + u.search + u.hash;
+    if (SERVE_ACCESSO.test(azione)) {
+      return 'https://x.com/i/jf/onboarding/web?mode=login&redirect_after_login=' + encodeURIComponent(percorso);
+    }
+    return 'https://x.com' + percorso;
+  }
+
+  const COMANDI = 'a,button,input,select,textarea,video,audio,[data-press-control],[role="button"],[role="link"],[role="slider"]';
+  function toccoSuX(e) {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    let a = t.closest('a[href*="launch_app_store"]');
+    if (!a && !window.navigation && !t.closest(COMANDI) && String(getSelection()) === '') {
+      const post = t.closest('[role="article"]');
+      a = post && post.querySelector('a[href*="ct=engagement_view_post"]');
+    }
+    const web = a && indirizzoWeb(a.href);
+    if (!web) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    location.assign(web);
+  }
+
+  function cambioPaginaX(e) {
+    const web = e.cancelable && indirizzoWeb(e.destination.url);
+    if (!web) return;
+    e.preventDefault();
+    setTimeout(function () { location.assign(web); }, 0);
+  }
+
+  // X draws the covered media under a blur, in an inert <div>, next to a dark layer with its own
+  // 'Show' button: the script presses that one. With the age check pending there is no blurred
+  // media and 'Show' is a link to the check, not a button, so nothing matches. A media opened
+  // once is left alone, or X's 'Hide' button would do nothing.
+  const veliX = new WeakMap();
+  function apriVeliX() {
+    for (const sfocato of document.querySelectorAll('div.blur-2xl[inert]')) {
+      const visto = veliX.get(sfocato);
+      if (visto && (visto.aperto || Date.now() - visto.quando < 2000)) continue;
+      let n = sfocato, tasto = null;
+      for (let i = 0; i < 3 && n && !tasto; i++, n = n.parentElement) {
+        const velo = n.nextElementSibling;
+        if (velo && /(?:^|\s)bg-black\/55(?:\s|$)/.test(velo.className)) tasto = velo.querySelector('button');
+      }
+      if (!tasto) continue;
+      tasto.click();
+      const stato = { quando: Date.now(), aperto: false };
+      veliX.set(sfocato, stato);
+      setTimeout(function () {
+        stato.aperto = !sfocato.hasAttribute('inert');
+        if (!stato.aperto) setTimeout(apriVeliX, 1500);
+      }, 600);
+    }
+    // The warning over a whole 18+ profile: its button sits next to the link to the setting for
+    // sensitive media, which X shows only there and only to a logged-in account.
+    if (/^\/settings(\/|$)/.test(location.pathname)) return;
+    for (const l of document.querySelectorAll('main a[href="/settings/content_you_see"]')) {
+      const tasto = l.parentElement && l.parentElement.querySelector(':scope > button');
+      if (!tasto || Date.now() - (+tasto.dataset.rbAperto || 0) < 2000) continue;
+      tasto.dataset.rbAperto = String(Date.now());
+      tasto.click();
+    }
+  }
+
+  function moduloX() {
+    // An address that came from outside with the app flag in it: X's code would open the app.
+    const pulito = indirizzoWeb(location.href);
+    if (pulito) try { history.replaceState(history.state, '', new URL(pulito).pathname + new URL(pulito).search + location.hash); } catch (e) { /* another host: the page stays as it is */ }
+    window.addEventListener('click', toccoSuX, true);
+    if (window.navigation) window.navigation.addEventListener('navigate', cambioPaginaX);
+    // A constructed stylesheet adds no node to the page: X's React takes over the whole document
+    // at start-up, and an element it does not know in <html> could make it draw everything again.
+    let stile = null;
+    try {
+      const foglio = new CSSStyleSheet();
+      foglio.replaceSync(CSS_X);
+      document.adoptedStyleSheets = document.adoptedStyleSheets.concat(foglio);
+    } catch (e) {
+      stile = document.createElement('style');
+      stile.textContent = CSS_X;
+    }
+    let atteso = false;
+    const passa = function () {
+      atteso = false;
+      try {
+        if (stile && !stile.isConnected) document.documentElement.appendChild(stile);
+        apriVeliX();
+      } catch (e) { /* never break the page */ }
+    };
+    passa();
+    try {
+      new MutationObserver(function () {
+        if (atteso) return;
+        atteso = true;
+        (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(passa);
+      }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['inert'] });
+    } catch (e) { /* never break the page */ }
+  }
+
+  if (SU_X) { alDocumento(moduloX); return; }
 
   if (typeof GM_registerMenuCommand !== 'undefined') {
     GM_registerMenuCommand('Download the GIF or video of this post', function () { scarica(document.getElementById('rb-reddit-dl')); });

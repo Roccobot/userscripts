@@ -110,7 +110,8 @@ Un file più specifico vince **dove parla**, e il suo silenzio non è una deroga
   azzera le preferenze salvate è un `major` da concordare prima (`Rules.md` § '🧩 Userscript (`/userscripts`)').
 - **Uno script nuovo**: nome del file e `@name` si chiedono al titolare prima di crearlo, perché un
   indirizzo cambiato non si aggiorna più da solo.
-- **Nessuna protezione si aggira**: javguru non si ripropone, e Reddit non prende contenuti che il sito
-  non manda (`Rules.md` § '📥 ENF Roccobot: il picker, e il sito che è stato tolto').
+- **Nessuna protezione si aggira**: javguru non si ripropone, e NSFR non prende contenuti che Reddit e X
+  non mandano né tocca la verifica dell'età (`Rules.md` § '🧡 NSFR: Reddit e X senza app, il velo 18+
+  aperto col tasto del sito').
 - **Sonda**: `curl` sul file pubblicato e confronto del `@version`; dopo ogni go-live si ridà il link
   d'installazione (`https://roccobot.github.io/userscripts/<file>.user.js`).
