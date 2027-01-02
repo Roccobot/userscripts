@@ -132,7 +132,7 @@ const CASI = [
       '<div id="barra" style="position:fixed;left:0;right:0;bottom:0;height:80px;background:#222"></div>'),
     risposte: {},
     controlla: async () => {
-      const t = document.getElementById('rb-reddit-dl');
+      const t = document.getElementById('rb-nsfr-dl');
       const sopra = Math.round(innerHeight - t.getBoundingClientRect().bottom);
       document.getElementById('barra').remove();
       document.body.appendChild(document.createElement('p'));
@@ -163,14 +163,14 @@ const CASI = [
       await ctx.close();
       continue;
     }
-    const tasto = await p.evaluate(() => { const t = document.getElementById('rb-reddit-dl'); return t ? t.textContent : null; });
+    const tasto = await p.evaluate(() => { const t = document.getElementById('rb-nsfr-dl'); return t ? t.textContent : null; });
     let ok = tasto === c.tasto, dettaglio = { tasto };
     if (ok && c.tasto) {
-      await p.tap('#rb-reddit-dl');
+      await p.tap('#rb-nsfr-dl');
       let pronto = true;
-      try { await p.waitForFunction(() => document.getElementById('rb-reddit-dl').textContent === '💾 Save', null, { timeout: 5000 }); }
+      try { await p.waitForFunction(() => document.getElementById('rb-nsfr-dl').textContent === '💾 Save', null, { timeout: 5000 }); }
       catch (e) { pronto = false; }
-      if (pronto) await p.tap('#rb-reddit-dl');
+      if (pronto) await p.tap('#rb-nsfr-dl');
       await p.waitForTimeout(300);
       const esito = await p.evaluate(() => ({ chiesti: window.__chiesti, salvati: window.__salvati, ignorati: window.__ignorati }));
       const preso = esito.chiesti.some((x) => x.url === c.file);

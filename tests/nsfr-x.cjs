@@ -1,10 +1,14 @@
 // NSFR on X: the app windows and buttons are hidden, a tap on a link to the app opens the web
 // address (or X's login, for an action that needs an account), X's own 'Show' button opens each
-// 18+ veil once, and the age check stays exactly as X made it.
+// 18+ veil once, the age check stays exactly as X made it, and the page of a post saves its own
+// video or GIF, inside a tap.
 // Run from the repo root: node tests/nsfr-x.cjs [path to a copy of the script]
 // Author: Rocco Casadei, a.k.a. Roccobot
 // The pages copy the structure of X's mobile web: links and windows as the page serves them
-// without a login, veils and age check as its public code builds them.
+// without a login, veils and age check as its public code builds them. A video is a <video> inside
+// a <div> that holds React's node, whose parents carry the player's data: the same properties, in
+// the same places, as on a real post. GM_xmlhttpRequest answers by itself, and a click on
+// <a download> counts only inside a tap, as on a phone.
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +29,63 @@ const LINK = (id, href) => '<p><a id="' + id + '" href="' + href + '">' + id + '
 // A post of the timeline: the whole card changes page from X's code, without a link under the tap.
 const POST = '<div id="card" role="article"><article><a href="' + app('/NASA/status/1', 'engagement_view_post') + '">2 h</a><p id="testo">testo del post</p><button id="b">altro</button></article></div>' +
   '<script>document.getElementById("card").onclick = (e) => { if (!e.target.closest("a,button")) location.assign("' + app('/NASA/status/1', 'engagement_view_post').replace(/&amp;/g, '&') + '"); }</script>';
+
+const MP4 = (nome) => 'https://video.twimg.com/amplify_video/1/vid/avc1/' + nome + '.mp4?tag=16';
+// One post with its video. The element points to React's older copy of the node (alternate).
+const VIDEO = (o) => '<article><div lang="en">' + (o.testo || 'Una luna \u2013 piena <a href="https://t.co/abc">nasa.gov</a>') + '</div>' +
+  '<div id="' + o.id + '" style="height:' + (o.alto || 200) + 'px"><video style="width:100%;height:100%"></video></div></article>' +
+  '<script>(function () { const dati = ' + JSON.stringify({
+    hostKey: o.hostKey === undefined ? o.post + ':9' : o.hostKey, mediaPermalink: 'https://x.com/NASA/status/' + o.post + '/video/' + (o.n || 1),
+    src: 'https://video.twimg.com/amplify_video/1/pl/a.m3u8', progressiveSrc: o.pronto, content: { contentType: o.gif ? 'gif' : 'video' },
+    controlBarTopContent: o.varianti ? { props: { media: { video_info: { variants: o.varianti } } } } : null
+  }) + '; const lettore = { memoizedProps: { className: "x" }, return: null, alternate: { memoizedProps: dati } };' +
+  'document.getElementById("' + o.id + '")["__reactFiber$prova"] = { memoizedProps: {}, alternate: null, return: { memoizedProps: null, alternate: null, return: lettore } }; })()</script>';
+const VARIANTI = [
+  { content_type: 'application/x-mpegURL', url: 'https://video.twimg.com/amplify_video/1/pl/a.m3u8' },
+  { content_type: 'video/mp4', bitrate: 832000, url: MP4('640x360') },
+  { content_type: 'video/mp4', bitrate: 10368000, url: MP4('1920x1080') },
+  { content_type: 'video/mp4', bitrate: 2176000, url: MP4('1280x720') }
+];
+const SHIM = `window.__chiesti = []; window.__salvati = []; window.__ignorati = [];
+window.GM_registerMenuCommand = function () {};
+window.GM_xmlhttpRequest = function (o) {
+  window.__chiesti.push(o.url);
+  setTimeout(function () { o.onload({ status: 200, response: new Blob(['dati'], { type: 'video/mp4' }) }); }, 100);
+};
+HTMLAnchorElement.prototype.click = function () {
+  if (this.download) (window.event && window.event.isTrusted ? window.__salvati : window.__ignorati).push(this.download);
+};`;
+const TASTO = `(document.getElementById('rb-nsfr-dl') || {}).textContent || null`;
+
 const CASI = [
+  { nome: 'video del post: l\'MP4 migliore, non quello di una risposta', url: 'https://x.com/NASA/status/1',
+    pagina: pagina(VIDEO({ id: 'r', post: '2', pronto: MP4('risposta'), alto: 500 }) + VIDEO({ id: 'v', post: '1', pronto: MP4('1280x720'), varianti: VARIANTI })),
+    tasto: '⬇️ Download video', file: MP4('1920x1080'), nomeFile: 'NASA - Una luna - piena.mp4' },
+  { nome: 'video senza l\'elenco delle qualità: l\'MP4 del lettore', url: 'https://x.com/NASA/status/1',
+    pagina: pagina(VIDEO({ id: 'v', post: '1', pronto: MP4('1280x720'), testo: ' ' })),
+    tasto: '⬇️ Download video', file: MP4('1280x720'), nomeFile: 'NASA - 1.mp4' },
+  { nome: 'GIF', url: 'https://x.com/NASA/status/1',
+    pagina: pagina(VIDEO({ id: 'v', post: '1', gif: true, hostKey: null, pronto: 'https://video.twimg.com/tweet_video/G.mp4' })),
+    tasto: '⬇️ Download GIF (MP4)', file: 'https://video.twimg.com/tweet_video/G.mp4', nomeFile: 'NASA - Una luna - piena.mp4' },
+  { nome: 'due video nel post: quello dell\'indirizzo', url: 'https://x.com/NASA/status/1/video/2',
+    pagina: pagina(VIDEO({ id: 'a', post: '1', pronto: MP4('primo'), alto: 300 }) + VIDEO({ id: 'b', post: '1', n: 2, pronto: MP4('secondo') })),
+    tasto: '⬇️ Download video 2', file: MP4('secondo'), nomeFile: 'NASA - Una luna - piena 2.mp4' },
+  { nome: 'due video nel post: scorrendo, quello sullo schermo', url: 'https://x.com/NASA/status/1',
+    pagina: pagina(VIDEO({ id: 'a', post: '1', pronto: MP4('primo') }) + '<div style="height:3000px"></div>' + VIDEO({ id: 'b', post: '1', n: 2, pronto: MP4('secondo') })),
+    controlla: `(async () => { const prima = ${TASTO}; scrollTo(0, 9999); await new Promise((r) => setTimeout(r, 600)); return { prima, dopo: ${TASTO} }; })()`,
+    buono: (r) => r.prima === '⬇️ Download video 1' && r.dopo === '⬇️ Download video 2' },
+  { nome: 'pagina di un profilo, e post col video solo in una risposta: nessun tasto', url: 'https://x.com/NASA',
+    pagina: pagina(VIDEO({ id: 'v', post: '1', pronto: MP4('x') })),
+    controlla: `(async () => { const profilo = ${TASTO}; history.pushState(null, '', '/NASA/status/3'); document.body.append('x'); await new Promise((r) => setTimeout(r, 500));
+      const risposta = ${TASTO}; history.pushState(null, '', '/NASA/status/1'); document.body.append('x'); await new Promise((r) => setTimeout(r, 500)); return { profilo, risposta, post: ${TASTO} }; })()`,
+    buono: (r) => r.profilo === null && r.risposta === null && r.post === '⬇️ Download video' },
+  { nome: 'vista a tutto schermo: il tasto sopra i comandi, e toccarlo non la chiude', url: 'https://x.com/NASA/status/1/video/1',
+    pagina: pagina('<div role="dialog" style="position:fixed;inset:0;background:#000">' + VIDEO({ id: 'v', post: '1', pronto: MP4('x') }) +
+      '<button id="riga1" style="position:absolute;left:0;bottom:0;width:100%;height:60px">a</button><div id="riga2" role="slider" style="position:absolute;left:0;bottom:60px;width:100%;height:30px"></div></div>' +
+      '<script>window.fuori = 0; document.addEventListener("pointerdown", (e) => { if (!e.target.closest("[role=dialog]")) fuori++; });</script>'),
+    prima: '#rb-nsfr-dl',
+    controlla: `({ sotto: Math.round(innerHeight - document.getElementById('rb-nsfr-dl').getBoundingClientRect().bottom), fuori })`,
+    buono: (r) => r.sotto === 98 && r.fuori === 0 },
   { nome: 'finestra e pulsanti dell\'app nascosti, accesso visibile', url: 'https://x.com/NASA',
     pagina: pagina('<a id="accedi" href="/i/jf/onboarding/web?mode=login">Accedi</a><a id="apri" data-slot="xds-button" href="' + app('/NASA') + '">Apri</a>' +
       LINK('post', app('/NASA/status/1', 'engagement_view_post')) +
@@ -73,7 +133,7 @@ const CASI = [
     const ctx = await b.newContext({ ...devices['Pixel 7'] });
     await ctx.route(/^https?:\/\//, (r) => r.request().resourceType() === 'document'
       ? r.fulfill({ contentType: 'text/html; charset=utf-8', body: c.pagina }) : r.abort());
-    await ctx.addInitScript('window.GM_registerMenuCommand = function () {};');
+    await ctx.addInitScript(SHIM);
     if (c.senzaNavigation) await ctx.addInitScript("Object.defineProperty(window, 'navigation', { value: undefined });");
     // Only the first page gets the script: what matters after a tap is the address it asked for.
     await ctx.addInitScript('if (!sessionStorage.fatto) { sessionStorage.fatto = 1;' + script + '\n}');
@@ -86,7 +146,20 @@ const CASI = [
       await p.waitForTimeout(500);
       r = p.url();
       ok = r === c.arrivo;
+    } else if (c.tasto) {
+      const tasto = await p.evaluate(TASTO);
+      r = { tasto };
+      if (tasto === c.tasto) {
+        await p.tap('#rb-nsfr-dl');
+        await p.waitForTimeout(400);
+        r.pronto = await p.evaluate(TASTO);
+        await p.tap('#rb-nsfr-dl');
+        await p.waitForTimeout(200);
+        Object.assign(r, await p.evaluate(() => ({ chiesti: window.__chiesti, salvati: window.__salvati, ignorati: window.__ignorati })));
+      }
+      ok = tasto === c.tasto && r.pronto === '💾 Save' && r.chiesti.join() === c.file && r.salvati.join() === c.nomeFile && !r.ignorati.length;
     } else {
+      if (c.prima) { await p.tap(c.prima); await p.waitForTimeout(300); }
       r = await p.evaluate(c.controlla);
       ok = c.buono(r);
     }

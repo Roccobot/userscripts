@@ -304,11 +304,23 @@ sensibili con un avviso. Lo script:
 - apre sul Web i post, le foto e le schede dei profili, e manda all'accesso dal Web quello che lo
   richiede (`Mi piace`, `Segui`, risposte, repost, segnalibri);
 - preme il pulsante `Mostra` di X sui contenuti sensibili già presenti nella pagina, e quello
-  dell'avviso sui profili sensibili. Il pulsante `Nascondi` di X continua a funzionare.
+  dell'avviso sui profili sensibili. Il pulsante `Nascondi` di X continua a funzionare;
+- sulla pagina di un post con un video o una GIF mostra in basso **'⬇️ Download ...'**, che salva
+  l'MP4 alla qualità più alta che X offre per quel post, con l'audio (le GIF di X sono MP4 senza
+  audio). Funziona come su Reddit, secondo tocco su **'💾 Save'** compreso.
+
+Il pulsante riguarda il post della pagina, non i video delle risposte: per quelli si apre la
+risposta. Se il post ha più video segue quello sullo schermo, e l'etichetta ne dice il numero. Il
+nome del file è l'autore più l'inizio del testo del post. Le dirette e i video di un post citato
+non hanno il pulsante.
+
+> **Nota tecnica.** X riproduce i video a pezzi, con l'audio a parte, ma dà al suo lettore anche gli
+> MP4 già pronti: lo script legge l'indirizzo dai dati della pagina e scarica quel file da
+> `video.twimg.com`. Non chiede altro a X.
 
 > ⚠️ **Che cosa non fa.** Non salta la verifica dell'età: X la fa solo nella sua app, e finché non
 > riconosce l'account come maggiorenne non mostra quei contenuti. Senza accesso non li manda
-> proprio. Il salvataggio di GIF e video c'è solo su Reddit.
+> proprio.
 
 ### Reddit
 
@@ -350,8 +362,8 @@ gallerie non hanno il pulsante, e nemmeno il feed: si apre il post.
 1. Installare Violentmonkey nel browser, sul computer o sul telefono (se non c'è già).
 2. Aprire: <https://roccobot.github.io/userscripts/NSFR.user.js>
 3. Premere **Installa**. Lo script scarica i file con `GM_xmlhttpRequest` da `i.redd.it`,
-   `v.redd.it`, `packaged-media.redd.it`, `api.redgifs.com`, `media.redgifs.com` e
-   `i.imgur.com`.
+   `v.redd.it`, `packaged-media.redd.it`, `api.redgifs.com`, `media.redgifs.com`,
+   `i.imgur.com` e `video.twimg.com`.
 
 ## LotRWiki Roccobot
 

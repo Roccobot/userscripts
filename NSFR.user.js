@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         NSFR - Not Safe From Roccobot
 // @namespace    https://roccobot.github.io/
-// @version      1.0.2
-// @description  Reddit and X on the mobile web without their apps. Both: the panels and buttons that send you to the app go, and the 18+ veils open with the site's own web button, for an account that is allowed to see them: the content is the one already in the page, nothing is fetched from elsewhere, and an age check is never touched. X: a tap on a post, a photo or a tab opens it on the web instead of the app, and what needs an account (like, follow, reply) goes to X's web login. Reddit: on a post page a button saves the GIF or the video in the format the page really plays.
+// @version      1.1.0
+// @description  Reddit and X on the mobile web without their apps. Both: the panels and buttons that send you to the app go, and the 18+ veils open with the site's own web button, for an account that is allowed to see them: the content is the one already in the page, nothing is fetched from elsewhere, and an age check is never touched. X: a tap on a post, a photo or a tab opens it on the web instead of the app, and what needs an account (like, follow, reply) goes to X's web login. On a post page of either site, a button saves the GIF or the video in the format the page really plays.
 // @author       Rocco Casadei, a.k.a. Roccobot
 // @icon         https://roccobot.github.io/userscripts/Roccobot.png
 // @match        https://www.reddit.com/*
@@ -23,6 +23,7 @@
 // @connect      api.redgifs.com
 // @connect      media.redgifs.com
 // @connect      i.imgur.com
+// @connect      video.twimg.com
 // @updateURL    https://roccobot.github.io/userscripts/NSFR.user.js
 // @downloadURL  https://roccobot.github.io/userscripts/NSFR.user.js
 // ==/UserScript==
@@ -31,6 +32,7 @@
   'use strict';
 
   const TIMEOUT_MS = 120000;
+  const TIMEOUT_FILE_MS = 900000; // the file itself: a long video on a phone network
   const SU_X = /(^|\.)x\.com$/.test(location.hostname);
 
   // ── Start-up guard: <html> may not exist yet ──
@@ -198,7 +200,7 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  //  3. Reddit: downloads
+  //  3. Downloads
   // ═══════════════════════════════════════════════════════════════════════
   function richiesta(url, opzioni) {
     return new Promise(function (resolve, reject) {
@@ -266,12 +268,12 @@
       .replace(/\s+/g, ' ').trim();
   }
   function nomeFile(media) {
-    const t = pulisci(media.titolo).slice(0, 150) || ('reddit-' + (media.id || 'post'));
+    const t = pulisci(media.titolo).slice(0, 150) || ((SU_X ? 'x-' : 'reddit-') + (media.id || 'post'));
     return t + media.estensione;
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  //  4. Reddit: the button
+  //  4. The button
   // ═══════════════════════════════════════════════════════════════════════
   let inCorso = false;
   let mediaCorrente = null;
@@ -280,6 +282,8 @@
   // inside the tap on '💾 Save', so the browser accepts it (Rules.md of the repo, the section on
   // the phone; same as NSFWARoccobot.user.js).
   let salvaInAttesa = null;
+
+  function mediaDellaPagina() { return SU_X ? mediaSuX() : mediaDelPost(postDellaPagina()); }
 
   function testoDi(media) { return '⬇️ Download ' + media.etichetta; }
 
@@ -303,14 +307,14 @@
   async function scarica(btn) {
     if (salvaInAttesa) { salvaInAttesa(); return; }
     if (inCorso) return;
-    const media = mediaDelPost(postDellaPagina());
+    const media = mediaDellaPagina();
     if (!media) { alert('NSFR: this post has no GIF or video to save.'); return; }
     inCorso = true;
     try {
       if (btn) btn.textContent = '⬇️ ...';
       const url = await urlDelFile(media);
       const r = await richiesta(url, {
-        responseType: 'blob', headers: { Accept: '*/*' },
+        responseType: 'blob', timeout: TIMEOUT_FILE_MS, headers: { Accept: '*/*' },
         onprogress: function (e) {
           if (btn && e.lengthComputable && e.total) btn.textContent = '⬇️ ' + Math.floor(100 * e.loaded / e.total) + '%';
         }
@@ -334,7 +338,7 @@
   // and is at least 44 px tall (Rules.md of the repo, the section on the phone).
   function creaPulsante() {
     const b = document.createElement('button');
-    b.id = 'rb-reddit-dl';
+    b.id = 'rb-nsfr-dl';
     b.type = 'button';
     const touch = matchMedia('(pointer: coarse)').matches;
     const st = {
@@ -349,6 +353,10 @@
     };
     for (const k in st) b.style.setProperty(k, st[k], 'important');
     b.addEventListener('click', function () { scarica(b); });
+    // X closes its full-screen viewer at any press outside it, and the button is outside.
+    for (const tipo of ['pointerdown', 'mousedown', 'touchstart', 'click']) {
+      b.addEventListener(tipo, function (e) { e.stopPropagation(); }, { passive: true });
+    }
     b.setAttribute('popover', 'manual');
     return b;
   }
@@ -356,7 +364,8 @@
   // on 2026-11-30 it sat over the button of Reddit's app panel. At its usual place it looks at
   // what lies under its line, and if that belongs to a fixed or sticky layer anchored to the
   // bottom and lower than half the screen, it moves just above it. A full-screen layer is not a
-  // bar, and is left out, or the button would leave the screen.
+  // bar: there the button moves above the commands under it (a viewer's playback controls), one
+  // row at a time and never past half the screen.
   const BASSO = 'calc(16px + env(safe-area-inset-bottom, 0px))';
   function strato(el) {
     for (let n = el; n && n !== document.documentElement && n !== document.body;) {
@@ -366,24 +375,36 @@
     }
     return null;
   }
+  const COMANDI = 'a,button,input,select,textarea,video,audio,[data-press-control],[role="button"],[role="link"],[role="slider"]';
   function scostaDaiFissi(b) {
     b.style.setProperty('bottom', BASSO, 'important');
-    const r = b.getBoundingClientRect();
-    if (!r.height || typeof document.elementsFromPoint !== 'function') return;
+    if (typeof document.elementsFromPoint !== 'function') return;
     const h = window.innerHeight;
-    let cima = Infinity;
-    for (const x of [r.left + 4, r.left + r.width / 2, r.right - 4]) {
-      for (const y of [r.top + 2, r.top + r.height / 2, r.bottom - 2]) {
-        for (const el of document.elementsFromPoint(x, y)) {
-          if (el === b || b.contains(el)) continue;
-          const s = strato(el);
-          if (!s) continue;
-          const q = s.getBoundingClientRect();
-          if (q.height > 0 && q.height < h / 2 && q.bottom >= h - 4) cima = Math.min(cima, q.top);
+    for (let giro = 0; giro < 4; giro++) {
+      const r = b.getBoundingClientRect();
+      if (!r.height) return;
+      let cima = Infinity;
+      for (const x of [r.left + 4, r.left + r.width / 2, r.right - 4]) {
+        for (const y of [r.top + 2, r.top + r.height / 2, r.bottom - 2]) {
+          for (const el of document.elementsFromPoint(x, y)) {
+            if (el === b || b.contains(el)) continue;
+            const s = strato(el);
+            if (!s) continue;
+            const q = s.getBoundingClientRect();
+            if (q.height <= 0) continue;
+            if (q.height < h / 2) {
+              if (q.bottom >= h - 4) cima = Math.min(cima, q.top);
+              continue;
+            }
+            const comando = el.closest(COMANDI);
+            const c = comando && s.contains(comando) && comando.getBoundingClientRect();
+            if (c && c.height > 0 && c.height < 100) cima = Math.min(cima, c.top);
+          }
         }
       }
+      if (cima === Infinity || cima < h / 2) return;
+      b.style.setProperty('bottom', Math.ceil(h - cima + 8) + 'px', 'important');
     }
-    if (cima !== Infinity) b.style.setProperty('bottom', Math.ceil(h - cima + 8) + 'px', 'important');
   }
 
   function mostraInCima(b) {
@@ -392,13 +413,13 @@
     } catch (e) { /* not in the document, or popovers unsupported: the fixed button stays */ }
   }
 
-  // Reddit moves between pages without reloading: the button follows the page's post, and goes
+  // Both sites move between pages without reloading: the button follows the page's post, and goes
   // away where there is nothing to save. A download in progress or waiting for its tap keeps it.
   function aggiornaPulsante() {
     try {
-      let b = document.getElementById('rb-reddit-dl');
+      let b = document.getElementById('rb-nsfr-dl');
       if (inCorso || salvaInAttesa) { if (b) mostraInCima(b); return; }
-      const media = mediaDelPost(postDellaPagina());
+      const media = mediaDellaPagina();
       mediaCorrente = media;
       if (!media) { if (b) b.remove(); return; }
       if (!b) { b = creaPulsante(); document.documentElement.appendChild(b); }
@@ -421,10 +442,12 @@
     try { new MutationObserver(programma).observe(document.documentElement, { subtree: true, childList: true }); } catch (e) {}
     window.addEventListener('popstate', programma);
     window.addEventListener('load', programma);
+    // On X a post can hold more than one video: the button follows the one on the screen.
+    if (SU_X) window.addEventListener('scroll', programma, { capture: true, passive: true });
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  //  5. X: the app panels, the links to the app, and the 18+ veil
+  //  5. X: the app panels, the links to the app, the 18+ veil, and the file of a video
   // ═══════════════════════════════════════════════════════════════════════
   // On a phone without a login, X's web page sends nearly everything to the app: a window over
   // profiles and posts, 'Open app' buttons, and the links of posts, photos, tabs, likes and
@@ -463,7 +486,6 @@
     return 'https://x.com' + percorso;
   }
 
-  const COMANDI = 'a,button,input,select,textarea,video,audio,[data-press-control],[role="button"],[role="link"],[role="slider"]';
   function toccoSuX(e) {
     const t = e.target;
     if (!t || !t.closest) return;
@@ -520,6 +542,86 @@
     }
   }
 
+  // X plays a video in pieces, picture and sound apart, but hands its player the ready MP4s too
+  // (media.video_info.variants, one per quality, with the sound in them), and plays a GIF as an
+  // MP4 without sound. The player's data is in the properties React keeps on the <video>'s parent:
+  // - hostKey is '<post>:<media>' and mediaPermalink ends with /status/<post>/video/<n>: they say
+  //   which post the video belongs to, so the videos of the replies are left out;
+  // - progressiveSrc is the MP4 X itself would play; the variants are not always there.
+  // Nothing is asked of X: the address is the one the page already has.
+  function proprieta(el) {
+    const tutte = [];
+    let n = null;
+    for (let e = el; e && !n; e = e.parentElement) {
+      const chiave = Object.keys(e).find((k) => k.startsWith('__reactFiber$'));
+      if (chiave) n = e[chiave];
+    }
+    for (let i = 0; n && i < 30; i++, n = n.return) {
+      // React keeps two copies of each node and the element may point to the older one.
+      for (const c of [n, n.alternate]) if (c && c.memoizedProps && typeof c.memoizedProps === 'object') tutte.push(c.memoizedProps);
+    }
+    return tutte;
+  }
+
+  // The video a <video> element plays, if it belongs to the post with this id, or null.
+  function videoDelPost(el, id) {
+    let url = null, banda = -1, gif = false, numero = 0, autore = '';
+    for (const p of proprieta(el)) {
+      const indirizzo = String(p.mediaPermalink || '').match(/\/([^/]+)\/status\/(\d+)\/(?:video|photo)\/(\d+)/);
+      const suo = p.hostKey ? String(p.hostKey).split(':')[0] === id : !!indirizzo && indirizzo[2] === id;
+      if (!suo) continue;
+      if (indirizzo) { autore = indirizzo[1]; numero = +indirizzo[3]; }
+      if (p.content && p.content.contentType === 'gif') gif = true;
+      const barra = p.controlBarTopContent && p.controlBarTopContent.props;
+      const info = barra && barra.media && barra.media.video_info;
+      for (const v of (info && info.variants) || []) {
+        if (v && v.content_type === 'video/mp4' && v.url && (+v.bitrate || 0) > banda) { banda = +v.bitrate || 0; url = v.url; }
+      }
+      if (!url && /\.mp4(?:$|\?)/.test(p.progressiveSrc || '')) url = p.progressiveSrc;
+    }
+    if (!url || !/^https:\/\/video\.twimg\.com\//.test(url)) return null;
+    return { el: el, url: url, gif: gif || /\/tweet_video\//.test(url), numero: numero, autore: autore };
+  }
+
+  // The name of the file: the author and the text of the post, without the links in it.
+  function titoloSuX(el, id, autore) {
+    let post = el.closest('article');
+    if (!post) {
+      const l = document.querySelector('article a[href*="/status/' + id + '"]');
+      post = l && l.closest('article');
+    }
+    const testo = post && post.querySelector('div[lang]');
+    if (!testo) return autore ? autore + ' - ' + id : '';
+    const copia = testo.cloneNode(true);
+    for (const a of copia.querySelectorAll('a[href^="https://t.co/"]')) a.remove();
+    const parole = pulisci(copia.textContent);
+    const corto = Array.from(parole).slice(0, 80).join('').trim();
+    return (autore ? autore + ' - ' : '') + (corto || id);
+  }
+
+  // Of the videos of the page's post: the one the address names (/video/2), or the one that shows
+  // the most on the screen.
+  function mediaSuX() {
+    const id = (location.pathname.match(/\/status\/(\d+)/) || [])[1];
+    if (!id) return null;
+    const video = Array.from(document.querySelectorAll('video'), (v) => videoDelPost(v, id)).filter(Boolean);
+    if (!video.length) return null;
+    const voluto = +(location.pathname.match(/\/status\/\d+\/(?:video|photo)\/(\d+)/) || [])[1] || 0;
+    const inVista = function (v) {
+      const r = v.el.getBoundingClientRect();
+      const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
+      const h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+      return w > 0 && h > 0 ? w * h : 0;
+    };
+    const scelto = (voluto && video.find((v) => v.numero === voluto)) ||
+      video.reduce((a, b) => (inVista(b) > inVista(a) ? b : a));
+    const quale = new Set(video.map((v) => v.url)).size > 1 && scelto.numero ? ' ' + scelto.numero : '';
+    return {
+      via: 'diretto', url: scelto.url, id: id, titolo: titoloSuX(scelto.el, id, scelto.autore) + quale,
+      etichetta: (scelto.gif ? 'GIF (MP4)' : 'video') + quale, estensione: '.mp4'
+    };
+  }
+
   function moduloX() {
     // An address that came from outside with the app flag in it: X's code would open the app.
     const pulito = indirizzoWeb(location.href);
@@ -555,13 +657,11 @@
     } catch (e) { /* never break the page */ }
   }
 
-  if (SU_X) { alDocumento(moduloX); return; }
-
   if (typeof GM_registerMenuCommand !== 'undefined') {
-    GM_registerMenuCommand('Download the GIF or video of this post', function () { scarica(document.getElementById('rb-reddit-dl')); });
+    GM_registerMenuCommand('Download the GIF or video of this post', function () { scarica(document.getElementById('rb-nsfr-dl')); });
   }
 
-  alDocumento(moduloPannello);
+  alDocumento(SU_X ? moduloX : moduloPannello);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', moduloPulsante);
   else moduloPulsante();
 })();
